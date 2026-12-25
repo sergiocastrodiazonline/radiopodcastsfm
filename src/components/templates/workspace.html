@@ -1,0 +1,78 @@
+<div id="wrap">
+<main id="main-content" class="max-w-6xl mx-auto px-4 pt-4" tabindex="-1">
+  <div id="empty" class="hidden"></div>
+  <div id="hsub" class="hidden">
+    <div class="hsubTabs">
+      <button class="chip" data-hs="historial">🎵 Canciones escuchadas</button>
+      <button class="chip" data-hs="mis">❤️ Mis canciones <span id="nLiked"></span></button>
+      <button class="chip" data-hs="recientes">🕘 Emisoras recientes</button>
+    </div>
+    <button type="button" class="btn hidden" id="clearRecentStations">🗑️ Borrar emisoras recientes</button>
+  </div>
+  <div id="homeTopCarousels"></div>
+  <section id="popularNow" class="popularNow hidden" aria-labelledby="popularNowTitle">
+    <div class="popularNowHead">
+      <h2 id="popularNowTitle" class="popularNowTitle"><span class="carouselTitleIcon" aria-hidden="true"><span data-ui-icon="radio-tower" data-icon-size="20"></span></span><span class="popularNowTitleText">Emisoras populares actuales</span></h2>
+      <div class="popularNowHeadActions">
+        <button type="button" class="podCarNav" id="popularPrev" aria-label="Anterior">‹</button>
+        <button type="button" class="podCarNav" id="popularNext" aria-label="Siguiente">›</button>
+        <button type="button" class="podCarSeeAll" id="popularSeeAll" aria-label="Ver todo">Ver todo</button>
+      </div>
+    </div>
+    <div class="podCarRow popularNowRow">
+      <div class="podCarView"><div class="podCarTrack" id="popularTrack"></div></div>
+    </div>
+  </section>
+  <div id="homeBottomCarousels"></div>
+  <div class="pager" id="pagerTop"></div>
+  <div id="grid" class="grid-cards"></div>
+  <div id="radioListMore" class="radioListMore hidden" role="status" aria-live="polite"></div>
+  <div class="pager" id="pagerBot"></div>
+  <div id="hist" class="hidden"></div>
+  <section id="radioMapView" class="radioMapView hidden" aria-labelledby="radioMapTitle">
+    <div class="radioMapHead">
+      <div class="min-w-0">
+        <h2 id="radioMapTitle">🗺️ Mapa de radios</h2>
+        <p>Los puntos se agrupan según el zoom. Abre una emisora para escuchar su señal.</p>
+      </div>
+      <div class="radioMapActions">
+        <button type="button" class="btn" id="radioMapFit" disabled title="Ver todas" aria-label="Ver todas"><span data-ui-icon="maximize-2" data-icon-size="18" aria-hidden="true"></span><span class="radioMapBtnLabel">Ver todas</span></button>
+        <button type="button" class="btn" id="radioMapReload" title="Cargar de nuevo" aria-label="Cargar de nuevo"><span data-ui-icon="refresh-cw" data-icon-size="18" aria-hidden="true"></span><span class="radioMapBtnLabel">Cargar de nuevo</span></button>
+        <button type="button" class="btn mapClose" id="radioMapClose" title="Cerrar mapa" aria-label="Cerrar mapa"><span data-ui-icon="x" data-icon-size="18" aria-hidden="true"></span><span class="radioMapBtnLabel">Cerrar</span></button>
+      </div>
+    </div>
+    <div class="radioMapMeta">
+      <span id="radioMapCount">Preparando mapa…</span>
+      <span id="radioMapStatus" role="status" aria-live="polite">Este mapa empieza vacío con cada conjunto nuevo.</span>
+    </div>
+    <progress id="radioMapProgress" max="1" value="0" aria-label="Emisoras añadidas al mapa"></progress>
+    <div class="radioMapExplorer">
+      <div class="radioMapCanvas">
+        <div id="radioMap" role="region" aria-label="Mapa interactivo de emisoras"></div>
+        <div class="radioMapDisplayOptions">
+          <div id="radioMapVerification" class="radioMapVerification">
+            <label><input type="checkbox" value="verified" checked><span class="is-verified" aria-hidden="true"></span>Verificada</label>
+            <label><input type="checkbox" value="unverified" checked><span class="is-unverified" aria-hidden="true"></span>No verificada</label>
+            <label><input type="checkbox" value="podcasts"><span class="is-podcast" aria-hidden="true"></span>Podcasts</label>
+          </div>
+        </div>
+        <button type="button" id="radioMapLocate" class="radioMapLocate" title="Mi ubicación" aria-label="Mostrar mi ubicación">
+          <span data-ui-icon="locate-fixed" data-icon-size="22" aria-hidden="true"></span>
+        </button>
+      </div>
+      <aside class="radioMapStations" aria-label="Emisoras visibles en el mapa">
+        <button type="button" class="radioMapStationsHead mapSheetToggle" id="radioMapSheetToggle" aria-expanded="false" aria-controls="radioMapList">
+          <span class="mapSheetGrip" aria-hidden="true"></span><strong id="radioMapVisibleCount">Emisoras en esta zona: 0</strong><span>Desliza para ver las emisoras</span><span class="mapSheetChevron" aria-hidden="true">⌃</span>
+        </button>
+        <div id="radioMapList" class="radioMapList"></div>
+      </aside>
+    </div>
+    <p id="radioMapMissing" class="radioMapMissing hidden"></p>
+    <p class="radioMapAttribution">Mapa: © colaboradores de OpenStreetMap. Las posiciones corresponden a las coordenadas facilitadas por la fuente y pueden ser aproximadas.</p>
+  </section>
+</main>
+<aside id="np">
+  <div id="npHead"><b>Ahora suena</b><button class="btn" id="npClose" aria-label="Cerrar">✕</button></div>
+  <div id="npBody"></div>
+</aside>
+</div>

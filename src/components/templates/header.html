@@ -1,0 +1,21 @@
+<header class="hdr">
+  <div class="max-w-6xl mx-auto px-4 py-3">
+    <div class="flex items-center gap-3">
+      <button class="btn" id="burger" aria-label="Abrir menú">☰</button>
+      <button type="button" class="btn" id="radioBack" title="Volver" aria-label="Volver">←</button>
+      <button type="button" id="appLogo" class="appLogo" title="Mostrar u ocultar el menú lateral" aria-label="Mostrar u ocultar el menú lateral" aria-controls="side" aria-expanded="false"><img src="icon.svg" alt="Mi Radio FM"></button>
+      <div class="flex-1 min-w-0">
+        <h1 class="text-lg font-extrabold leading-tight truncate">Mi Radio FM</h1>
+        <p id="subtitle" class="text-xs text-slate-400 truncate">Radio Browser · sin datos cargados</p>
+      </div>
+      <button type="button" class="ib" id="btnZapping" title="Zapping" aria-label="Zapping" aria-pressed="false"><span data-ui-icon="zap" data-icon-size="18" aria-hidden="true"></span></button>
+      <button type="button" class="ib" id="btnRandom" title="Modo aleatorio" aria-label="Modo aleatorio" aria-pressed="false"><span data-ui-icon="shuffle" data-icon-size="18" aria-hidden="true"></span></button>
+      <button type="button" class="btn" id="btnOpts" title="Opciones" aria-label="Opciones">⚙️</button>
+    </div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3" id="filters">
+      <input id="q" class="inp col-span-2" type="search" inputmode="search" enterkeyhint="search" placeholder="Buscar en toda la app…" aria-label="Buscar en toda la app" autocomplete="off">
+      <select id="fPais" class="inp"><option value="">Todos los países</option></select>
+    </div>
+    <div id="fRow" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400 mt-2 select-none"><span id="fToggles" class="flex flex-wrap gap-x-4 gap-y-1"></span> <span id="count" class="ml-auto"></span><button type="button" class="abtn hidden ronly" id="btnOnAir" style="margin-left:10px">📡 Ahora en antena</button></div>
+  </div>
+</header>

@@ -1,0 +1,292 @@
+<!-- Modal: detalle de emisora -->
+<div class="modal-bg" id="mInfo"><div class="modal" id="mInfoBody"></div></div>
+
+<!-- Modal: playlist de la emisora -->
+<div class="modal-bg" id="mPlaylist"><div class="modal" id="mPlaylistBody"></div></div>
+
+<!-- Modal: ecualizador -->
+<div class="modal-bg" id="mEq"><div class="modal">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1">🎚️ Ecualizador</h3><button class="btn" data-close>✕</button></div>
+  <label class="row" style="cursor:pointer"><input type="checkbox" id="eqOn"> Activar ecualizador</label>
+  <label class="row" style="cursor:pointer"><input type="checkbox" id="eqBypass" disabled> Bypass (omitir filtros)</label>
+  <div id="eqState" class="text-xs text-cyan-300 mt-2"></div>
+  <div id="eqPresets" class="flex flex-wrap gap-2 mt-3"></div>
+  <div id="eqBands" class="mt-2"></div>
+  <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-3">El navegador solo permite modificar el sonido de las emisoras cuyo servidor lo autoriza (CORS). En las demás la radio suena igual, sin ecualizar, y lo verás aquí.</p>
+  <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-2">Con un proxy CORS configurado en Ajustes se reintenta por el proxy para saltar esa restricción. Si la emisora sigue sin permitirlo, sonará sin ecualizar.</p>
+</div></div>
+
+<!-- Modal: enviar a… -->
+<div class="modal-bg" id="mCast"><div class="modal">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1">📡 Enviar a…</h3><button class="btn" data-close>✕</button></div>
+  <button class="row" id="cTv">📺 Chromecast / AirPlay</button>
+  <button class="row" id="cOut">🔊 Altavoz o salida de audio (Bluetooth, USB…)</button>
+  <div id="castOut"></div>
+  <button class="row" id="cPhone">📱 Enviar a mi teléfono (código QR)</button>
+  <div id="castQr"></div>
+  <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-3">Chromecast: necesita Chrome o Edge y estar en la misma red. En iPhone/iPad usa AirPlay (Safari). Los streams .m3u8 (HLS) no se pueden enviar a Chromecast desde el navegador.</p>
+</div></div>
+
+<!-- Modal: ahora en antena (favoritas) -->
+<div class="modal-bg" id="mOnAir"><div class="modal">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1">📡 Ahora en antena</h3><button class="btn" data-close>✕</button></div>
+  <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-1">Lo que suena ahora en tus favoritas. Toca una para escucharla. Se actualiza cada 30 s.</p>
+  <div id="onairList" class="mt-2"></div>
+</div></div>
+
+<!-- Modal: letra -->
+<div class="modal-bg" id="mLyr"><div class="modal" style="max-width:560px">
+  <div class="flex items-start gap-2"><div class="flex-1 min-w-0"><h3 class="font-bold text-lg break-words" id="lyrTitle">Letra</h3><div class="text-sm text-slate-400 break-words" id="lyrArtist"></div></div><button class="btn" data-close>✕</button></div>
+  <div id="lyrBody"></div>
+</div></div>
+
+<!-- Modal: pasar a otro dispositivo / copias -->
+<div class="modal-bg tvm" id="mXfer"><div class="modal">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1">📲 Pasar a otro dispositivo</h3><button class="btn" data-close>✕</button></div>
+  <button class="row" id="xPass" style="align-items:flex-start"><span>📲</span><span><b>Pasar a otro dispositivo</b><br><span class="text-xs text-slate-400">Genera un QR y un enlace con tus datos de Radio y Podcasts: favoritas, emisoras añadidas, ecualizador, favoritos e historial de Podcasts. Ábrelo en el otro dispositivo y se combinará con lo que ya tenga. Sin cuentas ni servidores: los datos van dentro del enlace.</span></span></button>
+  <div id="xOut"></div>
+  <button class="row" id="xSave" style="align-items:flex-start"><span>📤</span><span><b>Exportar</b><br><span class="text-xs text-slate-400">Emisoras en CSV, XML, JSON, M3U, M3U8, PLS, TXT, XSPF, TTL o Parquet.</span></span></button>
+  <button class="row" id="xLoad" style="align-items:flex-start"><span>📂</span><span><b>Cargar copia</b><br><span class="text-xs text-slate-400">Importa un JSON de emisoras exportado con «Exportar» o una copia de seguridad completa.</span></span></button>
+  <button class="row" id="xReset" style="align-items:flex-start"><span>♻️</span><span><b>Restaurar lista original</b><br><span class="text-xs text-slate-400">Borra favoritas, emisoras añadidas, ecualizador, historial, canciones y portadas para empezar de cero.</span></span></button>
+</div></div>
+
+<!-- Modal: engranaje de escritorio -->
+
+<!-- Modal: compartir -->
+<div class="modal-bg" id="mShare"><div class="modal" id="mShareBody"></div></div>
+
+<!-- Modal: añadir emisora -->
+<input type="file" id="fileParquet" accept=".csv,.xml,.json,.m3u,.m3u8,.pls,.txt,.xspf,.ttl,application/json,text/csv,text/xml,application/xml,audio/x-mpegurl,application/vnd.apple.mpegurl,audio/x-scpls,application/xspf+xml,text/turtle,text/plain" multiple class="hidden" aria-label="Archivos de listas o URL de streams">
+<input type="file" id="fileDir" webkitdirectory multiple class="hidden" aria-label="Directorio de listas de streams">
+<div class="modal-bg" id="mAdd"><div class="modal">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1">➕ Añadir emisora</h3><button class="btn" data-close>✕</button></div>
+  <label class="lbl">Nombre *</label><input id="aName" class="inp">
+  <label class="lbl">URL del stream (MP3, AAC, M3U8, PLS) *</label><input id="aStream" class="inp" placeholder="https://…">
+  <label class="lbl">Direcciones de reserva (opcional, una por línea; se prueban si la principal falla)</label><textarea id="aAlt" class="inp" rows="2" placeholder="https://…"></textarea>
+  <label class="lbl">Género *</label>
+  <select id="aGenre" class="inp"><option value="musica">🎵 Música</option><option value="general">📰 Generalista / Noticias</option><option value="regional">📍 Regional</option></select>
+  <label class="lbl">Web de la emisora (se usa para el logo)</label><input id="aWeb" class="inp" placeholder="https://…">
+  <section class="mt-4 pt-3" style="border-top:1px solid var(--line)" aria-labelledby="aImportTitle">
+    <h4 class="font-bold text-sm" id="aImportTitle">📂 Añadir listas de emisoras</h4>
+    <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-1">Selecciona archivos con URL de streams o un directorio completo. Formatos: TXT, M3U, M3U8, PLS, CSV, XML, JSON, XSPF y TTL. Las listas se guardan en la caché local del navegador.</p>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
+      <button type="button" class="btn" id="aListFiles">🔗 Añadir archivos de streams…</button>
+      <button type="button" class="btn" id="aListFolder">📁 Añadir directorio de listas…</button>
+    </div>
+    <label class="flex items-start gap-2 mt-3 text-[length:calc(11px_*_var(--font-scale))] text-slate-400 cursor-pointer" for="aAllowDup">
+      <input type="checkbox" id="aAllowDup" style="margin-top:2px">
+      <span><strong class="block text-slate-300">Permitir duplicados</strong><span class="block">Añade también emisoras repetidas o muy parecidas a las que ya existen.</span></span>
+    </label>
+    <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-2">En móvil o iPad, si el sistema no permite elegir carpetas, usa «Añadir archivos de streams…» y selecciona varios archivos.</p>
+  </section>
+  <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-3">📍 La ciudad y el país se detectan solos al guardar.</p>
+  <div class="flex gap-2 mt-4"><button class="btn flex-1" data-close>Cancelar</button><button class="btn primary flex-1" id="aSave">Guardar</button></div>
+</div></div>
+
+<!-- Modal: emisoras añadidas por el usuario -->
+<div class="modal-bg" id="mCustom"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="customTitle">
+  <div class="flex items-center gap-2"><h3 class="font-bold text-lg flex-1" id="customTitle">📻 Emisoras añadidas</h3><button type="button" class="btn" data-close aria-label="Cerrar">✕</button></div>
+  <p class="text-xs text-slate-400 mt-1">Selecciona las emisoras que quieras eliminar o bórralas todas de una vez.</p>
+  <div class="customTools">
+    <button type="button" class="btn" id="customSelectAll">Seleccionar todas</button>
+    <button type="button" class="btn" id="customDelSel" disabled>🗑️ Eliminar seleccionadas</button>
+    <button type="button" class="btn" id="customDelAll" disabled>🗑️ Eliminar todas</button>
+  </div>
+  <div id="customList" class="customList"></div>
+</div></div>
+
+<!-- Modal: listas importadas por el usuario -->
+<div class="modal-bg" id="mListSets"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="listSetsTitle">
+  <div class="flex items-center gap-2"><h3 class="font-bold text-lg flex-1" id="listSetsTitle">📚 Listas importadas</h3><button type="button" class="btn" data-close aria-label="Cerrar">✕</button></div>
+  <p class="text-xs text-slate-400 mt-1">Estas son las listas que has añadido. Se guardan en la caché del navegador y se suman como elementos opcionales a la base principal, que siempre se carga primero.</p>
+  <div class="customTools">
+    <button type="button" class="btn" id="listSetsSelectAll">Seleccionar todas</button>
+    <button type="button" class="btn" id="listSetsDelSel" disabled>🗑️ Eliminar seleccionadas</button>
+    <button type="button" class="btn" id="listSetsDelAll" disabled>🗑️ Eliminar todas</button>
+  </div>
+  <div id="listSetsList" class="customList"></div>
+</div></div>
+
+<!-- Modal: directorios de listas M3U -->
+<div class="modal-bg" id="mM3uDirs"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="m3uDirsTitle">
+  <div class="flex items-center gap-2"><h3 class="font-bold text-lg flex-1" id="m3uDirsTitle">🗂️ Directorios de listas M3U</h3><button type="button" class="btn" data-close aria-label="Cerrar">✕</button></div>
+  <p class="text-xs text-slate-400 mt-1">Guarda enlaces a carpetas o repositorios con playlists M3U existentes (por ejemplo, GitHub). Se guardan en este dispositivo y se cargan desde la caché para ir más rápido.</p>
+  <form id="m3uDirForm" class="m3uDirForm" novalidate>
+    <label class="lbl" for="m3uDirName">Nombre (opcional)</label>
+    <input id="m3uDirName" class="inp" type="text" autocomplete="off" placeholder="Nombre del directorio">
+    <label class="lbl" for="m3uDirUrl">Enlace del directorio o lista M3U</label>
+    <input id="m3uDirUrl" class="inp" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://github.com/usuario/repo/tree/main/listas">
+    <div class="m3uDirFormActions">
+      <button type="submit" class="btn primary" id="m3uDirSave">Añadir directorio</button>
+      <button type="button" class="btn" id="m3uDirCancel" hidden>Cancelar edición</button>
+    </div>
+  </form>
+  <div class="customTools">
+    <button type="button" class="btn" id="m3uDirsRefresh">⟳ Actualizar todas</button>
+  </div>
+  <div id="m3uDirsList" class="customList"></div>
+</div></div>
+
+<!-- Modal: temporizador de apagado para radio --><!-- Modal: temporizador de apagado para radio -->
+<div class="modal-bg" id="mSleep"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="sleepTitle">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1" id="sleepTitle">🌙 Temporizador de apagado</h3><button class="btn" data-close aria-label="Cerrar">✕</button></div>
+  <p class="text-xs text-slate-400 mt-1">Baja el volumen gradualmente hasta apagar la radio.</p>
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4" role="group" aria-label="Minutos hasta el apagado">
+    <button type="button" class="btn primary sleepChoice" data-sleep="15">15 min</button>
+    <button type="button" class="btn primary sleepChoice" data-sleep="30">30 min</button>
+    <button type="button" class="btn primary sleepChoice" data-sleep="45">45 min</button>
+    <button type="button" class="btn primary sleepChoice" data-sleep="60">60 min</button>
+  </div>
+  <form id="sleepCustomForm" class="sleepCustom" novalidate>
+    <label class="lbl" for="sleepCustomMinutes">O elige otros minutos</label>
+    <div class="sleepCustomRow">
+      <input id="sleepCustomMinutes" class="inp" type="number" min="1" max="1440" step="1" inputmode="numeric" autocomplete="off" placeholder="Ej. 90" aria-describedby="sleepCustomHint" required>
+      <button type="submit" class="btn primary" id="sleepCustomStart">Iniciar</button>
+    </div>
+    <p id="sleepCustomHint" class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-1">Escribe un número entero entre 1 y 1440 minutos (24 horas).</p>
+  </form>
+  <p id="sleepStatus" class="text-sm mt-4" aria-live="polite">Elige cuánto tiempo quieres que siga sonando.</p>
+  <button type="button" class="row hidden" id="sleepCancel">🚫 Cancelar el temporizador</button>
+  <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-2">La cuenta atrás se conserva si cambias de emisora o recargas la página.</p>
+</div></div>
+
+<!-- Modal: copia opcional antes de borrar datos persistentes -->
+<div class="modal-bg tvm" id="mDeleteData"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="deleteDataTitle" aria-describedby="deleteDataText">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1" id="deleteDataTitle">Borrar datos</h3><button type="button" class="btn" id="mDeleteCancelX" aria-label="Cancelar">✕</button></div>
+  <p class="text-sm text-slate-400 mt-3" id="deleteDataText">¿Quieres descargar una copia antes de borrar?</p>
+  <div class="grid gap-2 mt-4">
+    <button type="button" class="btn primary" id="mDeleteSave">💾 Descargar copia y borrar</button>
+    <button type="button" class="btn" id="mDeleteOnly">🗑️ Borrar sin descargar</button>
+    <button type="button" class="btn" id="mDeleteCancel">Cancelar</button>
+  </div>
+</div></div>
+
+<!-- Modal: confirmar eliminación de un elemento del historial -->
+<div class="modal-bg tvm" id="mLibConfirm"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="libConfirmTitle" aria-describedby="libConfirmText">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1" id="libConfirmTitle">Quitar del historial</h3><button type="button" class="btn" id="libConfirmX" aria-label="Cancelar">✕</button></div>
+  <p class="text-sm text-slate-400 mt-3" id="libConfirmText"></p>
+  <div class="grid gap-2 mt-4">
+    <button type="button" class="btn primary" id="libConfirmOk">Quitar</button>
+    <button type="button" class="btn" id="libConfirmCancel">Cancelar</button>
+  </div>
+</div></div>
+
+<!-- Compatibilidad interna (no visible en escritorio): controles que usan el móvil y algunos atajos. -->
+<div id="radioLegacyCompat" hidden aria-hidden="true">
+  <button type="button" id="oLoad"></button>
+  <button type="button" id="oExp"></button>
+  <button type="button" id="oAdd"></button>
+  <input type="checkbox" id="oAutoLast">
+  <button type="button" id="oExport"></button>
+  <button type="button" id="oImport"></button>
+  <button type="button" id="oLogos"></button>
+  <button type="button" id="oLogosClr"></button>
+  <select id="oCacheDias"><option value="0">Nunca</option><option value="3">3 días</option><option value="7">1 semana</option><option value="14">2 semanas</option><option value="30">1 mes</option></select>
+  <button type="button" id="oDsCacheClr"></button>
+  <button type="button" id="oClear"></button>
+  <input type="checkbox" id="oDetect">
+</div>
+
+<!-- Modal: engranaje de escritorio -->
+<div class="modal-bg tvm" id="mGear"><div class="modal gearModal" role="dialog" aria-modal="true" aria-labelledby="gearTitle">
+  <div class="gearHead">
+    <div class="min-w-0">
+      <p class="gearKicker">MI RADIO FM</p>
+      <h3 id="gearTitle">Ajustes</h3>
+    </div>
+    <button type="button" class="btn gearClose" data-close aria-label="Cerrar">✕</button>
+  </div>
+  <div class="gearPanels">
+    <section class="gearPanel gearShared" id="gearPanelApp" data-gear-panel="app" role="region" aria-labelledby="gearAppTitle">
+      <div class="gearPanelHead gearSharedHead"><h4 id="gearAppTitle">App / Página</h4><p>Preferencias generales, privacidad y conexión.</p></div>
+      <div class="gearList">
+        <button type="button" class="gearRow gearSideOnly" id="gearLibraryFavs"><span class="gearIc" aria-hidden="true" data-ui-icon="star" data-icon-size="18"></span><span class="gearText"><strong>Favoritos</strong><small>Radio y Podcasts</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <button type="button" class="gearRow gearSideOnly" id="gearLibraryHistory"><span class="gearIc" aria-hidden="true" data-ui-icon="history" data-icon-size="18"></span><span class="gearText"><strong>Historial</strong><small>Radio y Podcasts</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <label class="gearRow gearField" for="gearFontScale">
+          <span class="gearIc" aria-hidden="true" data-ui-icon="a-large-small" data-icon-size="18"></span>
+          <span class="gearText"><strong>Tamaño de letra</strong><small>Elige el tamaño del texto de la aplicación</small></span>
+          <select id="gearFontScale" class="inp gearSelect">
+            <option value="small">Pequeño</option>
+            <option value="medium">Mediano</option>
+            <option value="large">Grande</option>
+            <option value="xlarge">Extra grande</option>
+          </select>
+        </label>
+        <label class="gearRow gearField" for="gearTheme">
+          <span class="gearIc" aria-hidden="true" data-ui-icon="sun-moon" data-icon-size="18"></span>
+          <span class="gearText"><strong>Tema</strong><small>Elige entre modo claro y oscuro</small></span>
+          <select id="gearTheme" class="inp gearSelect">
+            <option value="dark">Oscuro</option>
+            <option value="light">Claro</option>
+          </select>
+        </label>
+        <label class="gearRow gearField" for="gearDataQuality">
+          <span class="gearIc" aria-hidden="true" data-ui-icon="image" data-icon-size="18"></span>
+          <span class="gearText"><strong>Calidad de datos</strong><small>Reduce el consumo de datos con imágenes y precargas más ligeras</small></span>
+          <select id="gearDataQuality" class="inp gearSelect">
+            <option value="normal">Normal</option>
+            <option value="low">Ahorro de datos (calidad reducida)</option>
+          </select>
+        </label>
+        <label class="gearRow gearField" for="oLang">
+          <span class="gearIc" aria-hidden="true">🌐</span>
+          <span class="gearText"><strong>Elige el Idioma</strong><small>Cambia el idioma de toda la interfaz</small></span>
+          <select id="oLang" class="inp gearSelect" data-notr></select>
+        </label>
+        <div class="gearRow gearStatic">
+          <span class="gearIc" aria-hidden="true">🔊</span>
+          <span class="gearText"><strong>Volumen General</strong><small>Afecta a Radio y Podcasts</small></span>
+          <span class="gearVol"><input id="gearVolume" type="range" min="0" max="100" value="80" aria-label="Volumen General"><output id="gearVolumeValue" for="gearVolume">80%</output></span>
+        </div>
+        <button type="button" class="gearRow" id="gearClearCache"><span class="gearIc" aria-hidden="true">🧹</span><span class="gearText"><strong>Limpiar Caché</strong><small>Vacía IndexedDB, catálogos de Radio y Podcasts y olvida logos guardados</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <button type="button" class="gearRow" id="gearQr"><span class="gearIc" aria-hidden="true">📱</span><span class="gearText"><strong>Pasar a Otro Dispositivo (QR)</strong><small>Migra Radio y Podcasts a otro equipo</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <button type="button" class="gearRow" id="gearPrivacy"><span class="gearIc" aria-hidden="true">🛡️</span><span class="gearText"><strong>Leer Política de Privacidad</strong><small>Consulta cómo se tratan tus datos y tu ubicación</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <button type="button" class="gearRow" id="gearTerms"><span class="gearIc" aria-hidden="true">📄</span><span class="gearText"><strong>Leer Términos de Servicio</strong><small>Condiciones de uso de Mi Radio FM</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <div class="gearProxy" id="oProxyBox">
+          <div class="gearRow gearStatic gearProxyHead">
+            <span class="gearIc" aria-hidden="true">🛰️</span>
+            <span class="gearText"><strong>Proxy CORS</strong><small>Opcional · solo web y escritorio</small></span>
+          </div>
+          <div class="gearProxyBody">
+            <label class="lbl" for="oProxy">Dirección del proxy local (opcional · server.py)</label>
+            <input id="oProxy" data-notr class="inp" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="http://localhost:8000/proxy?url=">
+            <label class="lbl" for="oProxyMode">Cuándo usarlo</label>
+            <select id="oProxyMode" class="inp"><option value="fallback">Solo si falla la conexión directa (recomendado)</option><option value="always">Siempre para listas, metadatos y APIs</option><option value="all">Siempre, también para el audio</option></select>
+            <div class="flex flex-wrap gap-2 mt-2">
+              <button type="button" class="btn" id="oProxyTest">🧪 Probar</button>
+              <button type="button" class="btn" id="oProxyClr">🧹 Quitar</button>
+            </div>
+            <p id="oProxyMsg" class="text-[length:calc(11px_*_var(--font-scale))] mt-1" style="color:var(--mut)"></p>
+            <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-1">En este equipo: http://localhost:8000/proxy?url= · En móvil o iPad: usa la IP que muestra server.py al arrancar, conectado a la misma wifi. También admite una ruta con {url} o una URL base.</p>
+            <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-1">El proxy local evita el bloqueo CORS y envía al origen el User-Agent y Referer declarados por cada emisora en la lista. Un 403 de autorización, una georrestricción o una señal retirada pueden seguir sin estar disponibles.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="gearPanel" id="gearPanelRadio" data-gear-panel="radio" role="region" aria-labelledby="gearRadioTitle">
+      <div class="gearPanelHead"><h4 id="gearRadioTitle">Radio</h4><p>Todo lo que necesitas para gestionar tus emisoras.</p></div>
+      <div class="gearList">
+        <button type="button" class="gearRow" id="gearRadioPick"><span class="gearIc" aria-hidden="true">🗂️</span><span class="gearText"><strong>Directorios de listas M3U</strong><small>Añade, edita y carga listas M3U desde directorios como GitHub</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <button type="button" class="gearRow gearSideOnly" id="gearRadioCountries"><span class="gearIc" aria-hidden="true">🌍</span><span class="gearText"><strong>Países</strong><small>Explora emisoras por país</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <button type="button" class="gearRow gearSideOnly gearMobileHide" id="gearRadioHistory"><span class="gearIc" aria-hidden="true">🕘</span><span class="gearText"><strong>Historial</strong><small>Emisoras y canciones que has escuchado</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <button type="button" class="gearRow" id="gearRadioAdd"><span class="gearIc" aria-hidden="true">➕</span><span class="gearText"><strong>Añadir Emisoras</strong><small>Añade emisoras sueltas, listas o archivos de streams</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <button type="button" class="gearRow" id="gearRadioLists"><span class="gearIc" aria-hidden="true">📚</span><span class="gearText"><strong>Listas Importadas</strong><small>Consulta y elimina las listas de radio que has añadido</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <button type="button" class="gearRow" id="gearRadioCustom"><span class="gearIc" aria-hidden="true">📻</span><span class="gearText"><strong>Emisoras Añadidas</strong><small>Gestiona las emisoras que has añadido a mano</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <button type="button" class="gearRow gearSideOnly" id="gearRadioRecordings"><span class="gearIc" aria-hidden="true">⏺</span><span class="gearText"><strong>Grabaciones</strong><small>Descarga o elimina tus grabaciones guardadas</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <button type="button" class="gearRow" id="gearRadioExport"><span class="gearIc" aria-hidden="true">📤</span><span class="gearText"><strong>Exportar Emisoras</strong><small>Descarga la lista actual en M3U, JSON, CSV y más</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <button type="button" class="gearRow" id="gearRadioBackup"><span class="gearIc" aria-hidden="true">💾</span><span class="gearText"><strong>Guardar Copia Completa</strong><small>Incluye favoritas, historial, ecualizador y ajustes</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <button type="button" class="gearRow" id="gearRadioLoad"><span class="gearIc" aria-hidden="true">📂</span><span class="gearText"><strong>Cargar Copia de Seguridad</strong><small>Restaura un archivo exportado o una copia completa</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <label class="gearRow gearToggle" for="gearAutoLast"><span class="gearIc" aria-hidden="true">🔁</span><span class="gearText"><strong>Recordar Última Emisora</strong><small>Recupera la última emisora al iniciar, sin reproducirla</small></span><input type="checkbox" id="gearAutoLast"></label>
+        <label class="gearRow gearToggle" for="gearHistAuto"><span class="gearIc" aria-hidden="true">📄</span><span class="gearText"><strong>Exportación Automática del Historial</strong><small>Descarga TXT al alcanzar el límite de canciones</small></span><input type="checkbox" id="gearHistAuto"></label>
+      </div>
+    </section>
+    <section class="gearPanel" id="gearPanelPodcast" data-gear-panel="podcast" role="region" aria-labelledby="gearPodcastTitle">
+      <div class="gearPanelHead"><h4 id="gearPodcastTitle">Podcasts</h4><p>Gestiona tu biblioteca, filtros y la caché del catálogo.</p></div>
+      <div class="gearList">
+        <button type="button" class="gearRow gearSideOnly gearMobileHide" id="gearPodFavs"><span class="gearIc" aria-hidden="true">★</span><span class="gearText"><strong>Favoritos</strong><small>Abre los podcasts que has guardado</small></span><span class="gearArrow" aria-hidden="true">›</span></button>
+        <label class="gearRow gearToggle" for="gearPodNoExplicit"><span class="gearIc" aria-hidden="true">🔞</span><span class="gearText"><strong>Ocultar Podcasts Explícitos</strong><small>Filtra los podcasts marcados como explícitos</small></span><input type="checkbox" id="gearPodNoExplicit"></label>
+      </div>
+    </section>
+  </div>
+  <p class="gearFoot">Radio, Podcasts y preferencias en un solo lugar. Los cambios se guardan en este dispositivo.</p>
+</div></div>

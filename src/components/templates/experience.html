@@ -1,0 +1,419 @@
+<!-- Carga inicial: se muestra tras el flujo de bienvenida y antes de la interfaz. -->
+<div class="bootSplash" id="bootSplash" role="status" aria-live="polite" aria-atomic="true">
+  <div class="bootSplashRing" aria-hidden="true"><img src="icon.svg" alt="" width="64" height="64"></div>
+  <p class="bootSplashText" id="bootSplashText">Cargando…</p>
+</div>
+<!-- Primer uso: se muestran por separado y solo una vez. -->
+<div class="experienceGate hidden" id="experienceLanguage" role="dialog" aria-modal="true" aria-labelledby="experienceLanguageTitle">
+  <section class="experienceCard languageCard">
+    <img src="icon-192.png" alt="" width="72" height="72">
+    <p class="experienceKicker">Mi Radio FM</p>
+    <h2 id="experienceLanguageTitle">Elige tu idioma</h2>
+    <p>Podrás cambiarlo después en Ajustes.</p>
+    <label class="languageChoice" for="experienceLang"><img id="experienceFlag" class="flagIcon" data-lang-flag src="flags/es.svg" alt="" width="30" height="22"><select id="experienceLang" class="inp" aria-label="Idioma" data-notr></select></label>
+    <div class="experienceActions"><button type="button" class="btn primary" id="experienceLangNext">Continuar</button></div>
+  </section>
+</div>
+<div class="experienceGate hidden" id="experienceTour" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+  <section class="experienceCard tourCard">
+    <img src="icon-192.png" alt="" width="64" height="64">
+    <div id="tourCarousel" class="tourCarousel" aria-label="Presentación inicial"><div id="tourSlides" class="tourCarouselContainer"></div></div>
+    <div id="tourDots" class="tourDots" aria-label="Progreso de la presentación"></div>
+    <div class="experienceActions"><button type="button" class="btn" id="tourSkip">Omitir</button><button type="button" class="btn primary" id="tourNext">Siguiente</button></div>
+  </section>
+</div>
+<div class="modal-bg tvm" id="mPrivacy"><div class="modal privacyModal">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1" id="privacyTitle">Privacidad y uso de datos</h3><button class="btn" data-close aria-label="Cerrar">✕</button></div>
+  <div id="privacyText" class="privacyText" tabindex="0" aria-describedby="privacyProgress">
+    <h4>Tu experiencia, bajo tu control</h4>
+    <p>Mi Radio FM reproduce señales públicas de radio. No necesitas crear una cuenta ni facilitar tu nombre, correo electrónico o teléfono.</p>
+    <h4>Datos que se guardan en este dispositivo</h4>
+    <p>El idioma, el tema, el volumen, tus emisoras favoritas, tus listas, el historial y las grabaciones se conservan en el almacenamiento local de este navegador o de la aplicación. Puedes borrarlos desde Ajustes o desde las opciones de cada sección.</p>
+    <h4>Ubicación y Emisoras Locales</h4>
+    <p>Si pulsas «Usar mi GPS», el navegador te pedirá permiso para conocer tu ubicación. Las coordenadas se utilizan temporalmente para calcular distancias y ordenar las Emisoras Locales. No se envían a servidores externos propios ni se comparten con terceros para publicidad o seguimiento. La última posición puede quedar guardada únicamente en este dispositivo para no volver a pedírtela; puedes revocar el permiso y borrar los datos locales cuando quieras.</p>
+    <h4>Conexiones necesarias para reproducir</h4>
+    <p>Al abrir Radio Browser, una lista de radio, un mapa o una señal, tu dispositivo conecta directamente con el proveedor correspondiente. Ese proveedor puede registrar datos técnicos propios de toda conexión, como la dirección IP, la fecha y el agente del navegador. Mi Radio FM no recibe ni almacena esa información en un servidor propio.</p>
+    <h4>Canciones, búsquedas y contenido externo</h4>
+    <p>Para identificar una canción o mostrar su carátula se puede consultar el servicio de metadatos indicado en el reproductor. Los enlaces de letras, Spotify, YouTube Music y webs de emisoras abren servicios independientes, sujetos a sus propias políticas.</p>
+    <h4>Grabaciones y programación</h4>
+    <p>Las grabaciones solo comienzan cuando las inicias tú. Se guardan en este dispositivo y no se suben a ningún servidor. La reproducción programada funciona mientras la web o la aplicación permanezca abierta; el navegador puede exigir una pulsación para activar el sonido.</p>
+    <h4>Cookies, caché y eliminación</h4>
+    <p>La aplicación utiliza localStorage e IndexedDB para recordar tus preferencias y permitir el uso offline. No instala cookies publicitarias ni perfiles de seguimiento. Al borrar los datos de navegación se elimina también la confirmación de este aviso y se repetirá la presentación inicial.</p>
+    <p class="privacyEnd">Al aceptar, confirmas que has leído esta política y comprendes estas condiciones de uso.</p>
+  </div>
+  <p id="privacyProgress" class="privacyProgress" role="status">Desplázate hasta el final para poder aceptar.</p>
+  <label class="privacyConfirm" id="privacyConfirmRow"><input type="checkbox" id="privacyRead" disabled> He leído la Política de Privacidad y Uso de Datos</label>
+  <p id="privacyError" class="privacyError hidden" role="alert">NO SE HA ACEPTADO LA POLITICA DE PRIVACIDAD</p>
+  <div class="experienceActions"><button type="button" class="btn primary" id="privacyAccept" disabled>Aceptar y continuar</button></div>
+</div></div>
+
+<!-- Términos de Servicio (solo lectura) -->
+<div class="modal-bg tvm" id="mTerms"><div class="modal privacyModal termsModal">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1" id="termsTitle">Términos de Servicio</h3><button class="btn" data-close aria-label="Cerrar">✕</button></div>
+  <div id="termsText" class="privacyText" tabindex="0">
+    <h4>Uso de Mi Radio FM</h4>
+    <p>Mi Radio FM es una aplicación para escuchar emisoras de radio que publiques o que estén disponibles en listas y servicios externos. Al utilizarla aceptas estas condiciones de uso.</p>
+    <h4>Contenido de terceros</h4>
+    <p>Las emisiones y listas de radio pertenecen a sus titulares. La aplicación no aloja ni controla esos contenidos y no garantiza su disponibilidad, calidad, legalidad o continuidad. Si detectas un contenido inadecuado, deja de reproducirlo y comunícalo a su proveedor.</p>
+    <h4>Uso responsable</h4>
+    <p>Debes usar la aplicación respetando la legislación aplicable y los derechos de propiedad intelectual. No está permitido utilizarla para redistribuir contenido protegido sin autorización ni para actividades ilícitas.</p>
+    <h4>Datos y privacidad</h4>
+    <p>Tus preferencias, favoritos, historial, grabaciones y copias se guardan en este dispositivo. El tratamiento de los datos se explica en la Política de Privacidad, que forma parte de estas condiciones.</p>
+    <h4>Disponibilidad y responsabilidad</h4>
+    <p>El servicio se ofrece tal como está, sin garantías de funcionamiento ininterrumpido. En la medida permitida por la ley, no nos hacemos responsables de daños derivados del uso de señales externas, de cambios en las listas o de la pérdida de datos locales.</p>
+    <h4>Cambios en las condiciones</h4>
+    <p>Estas condiciones pueden actualizarse para reflejar mejoras técnicas o cambios legales. La versión vigente será siempre la que se muestre en esta pantalla.</p>
+  </div>
+  <div class="experienceActions"><button type="button" class="btn primary" data-close>Cerrar</button></div>
+</div></div>
+
+<div class="modal-bg" id="mRadioSchedule"><div class="modal">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1">⏰ Programar Radio</h3><button class="btn" data-close>✕</button></div>
+  <p class="optionHint">La emisora seleccionada empezará a sonar a esa hora mientras la aplicación esté abierta.</p>
+  <p id="scheduleStationPicked" class="text-sm text-slate-300 mt-3"></p>
+  <label class="lbl" for="scheduleTime">Hora de inicio</label><input id="scheduleTime" class="inp" type="time" required>
+  <p id="scheduleStatus" class="optionHint" role="status">No hay ninguna reproducción programada.</p>
+  <div class="experienceActions"><button type="button" class="btn" id="scheduleCancel">Cancelar programación</button><button type="button" class="btn primary" id="scheduleSave">Programar</button></div>
+</div></div>
+
+<div class="modal-bg" id="mRecordings"><div class="modal recordingsModal">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1">⏺ Grabaciones</h3><button class="btn" data-close>✕</button></div>
+  <p class="optionHint">Tus grabaciones se guardan solo en este dispositivo. Puedes descargarlas en formato Opus o eliminarlas.</p>
+  <div class="recordingTools"><span class="recordingFree" id="recordingFree"></span><button type="button" class="btn" id="recordingDeleteAll" disabled>🗑️ Eliminar todas</button></div>
+  <div id="recordingList" class="recordingList"></div>
+  <audio id="recordingAudio" class="recordingAudio" controls preload="none" hidden></audio>
+</div></div>
+
+<div class="modal-bg" id="mRecordDelete"><div class="modal recordingsModal">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1" id="recDeleteTitle">Eliminar grabaciones</h3><button class="btn" data-close aria-label="Cerrar">✕</button></div>
+  <p class="optionHint" id="recDeleteHint"></p>
+  <div class="recDeleteTools"><label class="recDeleteAll"><input type="checkbox" id="recDeleteSelectAll" checked> Seleccionar todas</label><span class="recordingFree" id="recDeleteFree"></span></div>
+  <div id="recDeleteList" class="recordingList"></div>
+  <div class="recDeleteActions"><button type="button" class="btn" id="recDeleteCancel">Cancelar</button><button type="button" class="btn" id="recDeleteOnly">Borrar sin descargar</button><button type="button" class="btn primary" id="recDeleteDownload">Descargar seleccionadas y borrar</button></div>
+</div></div>
+<div class="modal-bg" id="mMobileSearch"><div class="modal">
+  <div class="flex items-center mobileModalHead"><h3 class="font-bold text-lg flex-1" id="mobileSearchTitle">Buscar Top 100</h3><button class="btn mobileModalClose" data-close aria-label="Cerrar">✕</button></div>
+  <label class="lbl" for="mobileSearchQ">Palabra clave</label><input id="mobileSearchQ" class="inp" type="search" autocomplete="off" placeholder="Nombre, ciudad, país o género…">
+  <label class="lbl" for="mobileSearchCountry">País</label><select id="mobileSearchCountry" class="inp"><option value="">Todos los países</option></select>
+  <div id="mobileSearchGenreGroup"><label class="lbl" for="mobileSearchGenre">Género</label><select id="mobileSearchGenre" class="inp"><option value="">Todos los géneros</option></select></div>
+  <button class="btn primary" id="mobileSearchApply">Buscar</button>
+</div></div>
+<div class="modal-bg tvm" id="mMobileCountries"><div class="modal">
+  <div class="flex items-center mobileModalHead"><h3 class="font-bold text-lg flex-1" id="mobileCountriesTitle">Países</h3><button class="btn mobileModalClose" data-close aria-label="Cerrar">✕</button></div>
+  <input id="mobileCountryQ" class="inp" type="search" autocomplete="off" placeholder="Buscar país…" aria-label="Buscar país">
+  <div id="mobileCountryList" class="countryList mobileCountryList"></div>
+</div></div>
+<div class="modal-bg tvm" id="mExplore"><div class="modal exploreModal" role="dialog" aria-modal="true" aria-labelledby="exploreTitle">
+  <div class="flex items-center mobileModalHead"><h3 class="font-bold text-lg flex-1" id="exploreTitle">Explorar</h3><button type="button" class="btn mobileModalClose" data-close aria-label="Cerrar">✕</button></div>
+  <div class="exploreList">
+    <button type="button" class="countryItem exploreItem" id="exploreCountries"><span class="countryItemCode" aria-hidden="true">🌍</span><span class="countryItemName">Países</span><span class="exploreArrow" aria-hidden="true">›</span></button>
+    <button type="button" class="countryItem exploreItem" id="exploreGenres"><span class="countryItemCode" data-ui-icon="music" data-icon-size="20" aria-hidden="true"></span><span class="countryItemName">Géneros</span><span class="exploreArrow" aria-hidden="true">›</span></button>
+    <button type="button" class="countryItem exploreItem" id="exploreLists"><span class="countryItemCode" data-ui-icon="list-ordered" data-icon-size="20" aria-hidden="true"></span><span class="countryItemName">Listas</span><span class="exploreArrow" aria-hidden="true">›</span></button>
+  </div>
+</div></div>
+<section id="genresScreen" class="discoveryScreen hidden" aria-label="Géneros">
+  <div class="genresHeaderBand" id="genresHeaderBand">
+    <div class="discoveryScreenInner">
+      <div class="genresTopRow">
+        <button type="button" class="btn discoveryBack" id="genresBack" title="Volver" aria-label="Volver">←</button>
+        <div class="genreMediaSwitch" role="tablist" aria-label="Radio y Podcasts">
+          <button type="button" class="chip" role="tab" aria-selected="false" data-genre-media="podcasts">Podcasts</button>
+          <button type="button" class="chip on" role="tab" aria-selected="true" data-genre-media="radio">Radio</button>
+        </div>
+      </div>
+      <p class="genresDescription" id="genresDescription">Descubre emisoras de radio según tus géneros musicales favoritos</p>
+      <label class="genreSearchWrap" for="genreSearch">
+        <span data-ui-icon="search" data-icon-size="20" aria-hidden="true"></span>
+        <input id="genreSearch" type="search" autocomplete="off" placeholder="Buscar géneros..." aria-label="Buscar géneros...">
+      </label>
+      <div class="genresCategoryChips" id="genreCategoryChips" role="group" aria-label="Categorías de géneros">
+        <button type="button" class="chip on" data-genre-filter="all" aria-pressed="true">Todos</button>
+        <button type="button" class="chip" data-genre-filter="music" aria-pressed="false">Música</button>
+        <button type="button" class="chip" data-genre-filter="news" aria-pressed="false">Noticias</button>
+        <button type="button" class="chip" data-genre-filter="sports" aria-pressed="false">Deportes</button>
+        <button type="button" class="chip" data-genre-filter="debates" aria-pressed="false">Debates</button>
+      </div>
+    </div>
+  </div>
+  <div id="genreListView" class="discoveryScreenInner genresBody">
+    <section class="genreSection" id="genrePopularSection" aria-labelledby="genrePopularTitle">
+      <h2 class="genreSectionTitle" id="genrePopularTitle">Géneros populares</h2>
+      <div id="genrePopularGrid" class="genreGrid"></div>
+    </section>
+    <section class="genreSection" id="genreAllSection" aria-labelledby="genreAllTitle">
+      <h2 class="genreSectionTitle" id="genreAllTitle">Todos los géneros</h2>
+      <div id="genreAllGrid" class="genreGrid"></div>
+    </section>
+    <p id="genreListEmpty" class="countryListEmpty hidden">Sin resultados</p>
+  </div>
+  <div id="genreDetailView" class="hidden">
+    <div class="genresHeaderBand genreDetailBand">
+      <div class="discoveryScreenInner">
+        <div class="genresTopRow">
+          <button type="button" class="btn discoveryBack" id="genreDetailBack" title="Volver" aria-label="Volver">←</button>
+        </div>
+        <div class="genreDetailHero">
+          <span class="genreDetailIcon" id="genreDetailIcon" aria-hidden="true"></span>
+          <div class="min-w-0">
+            <h2 class="genreDetailTitle" id="genreDetailTitle"></h2>
+            <span class="genreCountPill" id="genreDetailCount"></span>
+          </div>
+        </div>
+        <label class="genreSearchWrap detailSearch hidden" id="genreDetailSearchWrap" for="genreDetailSearch">
+          <span data-ui-icon="search" data-icon-size="20" aria-hidden="true"></span>
+          <input id="genreDetailSearch" type="search" autocomplete="off" placeholder="Buscar podcast, autor o tema…" aria-label="Buscar podcast, autor o tema…">
+        </label>
+      </div>
+    </div>
+    <div class="discoveryScreenInner genresBody">
+      <div class="genreControls">
+        <span id="genreResultCount" class="genreResultCount"></span>
+        <div class="genreViewToggle" role="group" aria-label="Vista">
+          <button type="button" class="genreViewBtn" data-genre-view="list" aria-pressed="false" title="Vista de lista" aria-label="Vista de lista"><span data-ui-icon="menu" data-icon-size="20" aria-hidden="true"></span></button>
+          <button type="button" class="genreViewBtn on" data-genre-view="cards" aria-pressed="true" title="Vista de tarjetas" aria-label="Vista de tarjetas"><span data-ui-icon="layout-grid" data-icon-size="20" aria-hidden="true"></span></button>
+        </div>
+        <label class="genreSelectWrap" for="genrePageSize"><span class="genreSelectLabel">Mostrar</span><select id="genrePageSize" class="inp"></select></label>
+        <label class="genreSelectWrap" for="genreSort"><span class="genreSelectLabel">Ordenar por</span><select id="genreSort" class="inp"></select></label>
+      </div>
+      <div id="genreStations"></div>
+      <div id="genrePager" class="genrePager podPager" hidden></div>
+    </div>
+  </div>
+</section>
+<section id="countryScreen" class="discoveryScreen hidden" aria-labelledby="countryTitle">
+  <div class="genresHeaderBand countryHeaderBand">
+    <div class="discoveryScreenInner">
+      <div class="genresTopRow">
+        <button type="button" class="btn discoveryBack" id="countryBack" title="Volver" aria-label="Volver">←</button>
+        <div class="countryCrumb" id="countryCrumb"></div>
+      </div>
+      <div class="genreDetailHero countryHero">
+        <span class="countryHeroFlag" id="countryHeroFlag" aria-hidden="true"></span>
+        <div class="min-w-0">
+          <h2 class="genreDetailTitle" id="countryTitle"></h2>
+          <p class="popularSubtitle" id="countrySubtitle"></p>
+        </div>
+      </div>
+      <div class="countryTabs" id="countryTabs" role="tablist" aria-label="País">
+        <button type="button" class="chip on" role="tab" aria-selected="true" data-country-tab="stations" id="countryTabStations">Todas las emisoras</button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-country-tab="regions" id="countryTabRegions">Explorar por región</button>
+      </div>
+      <label class="genreSearchWrap detailSearch" id="countrySearchWrap" for="countrySearch">
+        <span data-ui-icon="search" data-icon-size="20" aria-hidden="true"></span>
+        <input id="countrySearch" type="search" autocomplete="off" placeholder="Buscar emisora…" aria-label="Buscar emisora…">
+      </label>
+    </div>
+  </div>
+  <div class="discoveryScreenInner genresBody">
+    <div id="countryStationsView" class="countryView">
+      <div class="genreControls">
+        <span id="countryResultCount" class="genreResultCount"></span>
+        <div class="genreViewToggle" role="group" aria-label="Vista">
+          <button type="button" class="genreViewBtn" data-country-view="list" aria-pressed="false" title="Vista de lista" aria-label="Vista de lista"><span data-ui-icon="menu" data-icon-size="20" aria-hidden="true"></span></button>
+          <button type="button" class="genreViewBtn on" data-country-view="cards" aria-pressed="true" title="Vista de tarjetas" aria-label="Vista de tarjetas"><span data-ui-icon="layout-grid" data-icon-size="20" aria-hidden="true"></span></button>
+        </div>
+        <label class="genreSelectWrap" for="countryPageSize"><span class="genreSelectLabel">Mostrar</span><select id="countryPageSize" class="inp"></select></label>
+        <label class="genreSelectWrap" for="countrySort"><span class="genreSelectLabel">Ordenar por</span><select id="countrySort" class="inp"></select></label>
+      </div>
+      <div id="countryStations" class="genreStations genreCards grid-cards"></div>
+      <div id="countryPager" class="genrePager podPager" hidden></div>
+    </div>
+    <div id="countryRegionsView" class="countryView hidden">
+      <div id="countryRegionsGrid" class="genreGrid"></div>
+      <p id="countryRegionsEmpty" class="genreEmpty hidden">Sin resultados</p>
+    </div>
+  </div>
+</section>
+<section id="listsScreen" class="discoveryScreen hidden" aria-labelledby="listsTitle">
+  <div class="genresHeaderBand genreDetailBand">
+    <div class="discoveryScreenInner">
+      <div class="genresTopRow">
+        <button type="button" class="btn discoveryBack" id="listsBack" title="Volver" aria-label="Volver">←</button>
+      </div>
+      <div class="genreDetailHero">
+        <span class="genreDetailIcon" id="listsHeroIcon" aria-hidden="true"></span>
+        <div class="min-w-0">
+          <h2 class="genreDetailTitle" id="listsTitle">Listas</h2>
+          <p class="popularSubtitle" id="listsSubtitle">Explora emisoras de radio por listas importadas</p>
+        </div>
+      </div>
+      <label class="genreSearchWrap detailSearch" id="listsSearchWrap" for="listsSearch">
+        <span data-ui-icon="search" data-icon-size="20" aria-hidden="true"></span>
+        <input id="listsSearch" type="search" autocomplete="off" placeholder="Buscar listas…" aria-label="Buscar listas…">
+      </label>
+    </div>
+  </div>
+  <div class="discoveryScreenInner genresBody">
+    <div id="listsLandingView">
+      <div id="listsGrid" class="genreGrid"></div>
+      <p id="listsEmpty" class="genreEmpty hidden">Aún no has añadido ninguna lista.</p>
+    </div>
+    <div id="listsDetailView" class="hidden">
+      <div class="genreControls">
+        <span id="listsResultCount" class="genreResultCount"></span>
+        <div class="genreViewToggle" role="group" aria-label="Vista">
+          <button type="button" class="genreViewBtn" data-lists-view="list" aria-pressed="false" title="Vista de lista" aria-label="Vista de lista"><span data-ui-icon="menu" data-icon-size="20" aria-hidden="true"></span></button>
+          <button type="button" class="genreViewBtn on" data-lists-view="cards" aria-pressed="true" title="Vista de tarjetas" aria-label="Vista de tarjetas"><span data-ui-icon="layout-grid" data-icon-size="20" aria-hidden="true"></span></button>
+        </div>
+        <label class="genreSelectWrap" for="listsPageSize"><span class="genreSelectLabel">Mostrar</span><select id="listsPageSize" class="inp"></select></label>
+        <label class="genreSelectWrap" for="listsSort"><span class="genreSelectLabel">Ordenar por</span><select id="listsSort" class="inp"></select></label>
+      </div>
+      <div id="listsStations"></div>
+      <div id="listsPager" class="genrePager podPager" hidden></div>
+    </div>
+  </div>
+</section>
+<section id="popularScreen" class="discoveryScreen hidden" aria-label="Emisoras de radio populares">
+  <div class="genresHeaderBand genreDetailBand">
+    <div class="discoveryScreenInner">
+      <div class="genresTopRow">
+        <button type="button" class="btn discoveryBack" id="popularBack" title="Volver" aria-label="Volver">←</button>
+      </div>
+      <div class="genreDetailHero">
+        <span class="genreDetailIcon" aria-hidden="true"><span data-ui-icon="trending-up" data-icon-size="32"></span></span>
+        <div class="min-w-0">
+          <h2 class="genreDetailTitle" id="popularTitle">Emisoras de radio populares</h2>
+          <p class="popularSubtitle" id="popularSubtitle">Las emisoras más escuchadas ahora</p>
+        </div>
+      </div>
+      <label class="genreSearchWrap seeAllSearch" for="popularSearch">
+        <span data-ui-icon="search" data-icon-size="20" aria-hidden="true"></span>
+        <input id="popularSearch" type="search" autocomplete="off" placeholder="Buscar emisora, ciudad, país o género…" aria-label="Buscar emisora, ciudad, país o género…">
+      </label>
+    </div>
+  </div>
+  <div class="discoveryScreenInner genresBody">
+    <div class="genreControls seeAllControls">
+      <div class="genreViewToggle" role="group" aria-label="Vista">
+        <button type="button" class="genreViewBtn" data-popular-view="list" aria-pressed="false" title="Vista de lista" aria-label="Vista de lista"><span data-ui-icon="menu" data-icon-size="20" aria-hidden="true"></span></button>
+        <button type="button" class="genreViewBtn on" data-popular-view="cards" aria-pressed="true" title="Vista de tarjetas" aria-label="Vista de tarjetas"><span data-ui-icon="layout-grid" data-icon-size="20" aria-hidden="true"></span></button>
+      </div>
+      <label class="genreSelectWrap seeAllCountWrap" for="popularPageSize"><span class="genreSelectLabel seeAllCountLabel">Mostrar número de elementos</span><select id="popularPageSize" class="inp" aria-label="Mostrar número de elementos"></select></label>
+      <label class="genreSelectWrap" for="popularSort"><span class="genreSelectLabel">Ordenar</span><select id="popularSort" class="inp" aria-label="Ordenar"></select></label>
+    </div>
+    <div id="popularLocalBar" class="localFilterBar hidden" role="group" aria-label="Filtro de región">
+      <div id="popularLocalRegions" class="localRegionChips"></div>
+      <button type="button" class="chip localGpsBtn" id="popularLocalGps" aria-pressed="false"><span data-ui-icon="locate-fixed" data-icon-size="16" aria-hidden="true"></span><span>Mi ubicación</span></button>
+    </div>
+    <div id="popularStations" class="genreStations genreCards grid-cards"></div>
+    <div id="popularPager" class="genrePager podPager" hidden></div>
+  </div>
+</section>
+<section id="podcastRankScreen" class="discoveryScreen hidden" aria-label="Podcasts">
+  <div class="genresHeaderBand genreDetailBand">
+    <div class="discoveryScreenInner">
+      <div class="genresTopRow">
+        <button type="button" class="btn discoveryBack" id="podcastRankBack" title="Volver" aria-label="Volver">←</button>
+        <div class="podcastRankTabs" id="podcastRankTabs" role="tablist" aria-label="Podcasts">
+          <button type="button" class="chip on" role="tab" aria-selected="true" data-podcast-rank-tab="top">Top 100</button>
+          <button type="button" class="chip" role="tab" aria-selected="false" data-podcast-rank-tab="new">Nuevos</button>
+          <button type="button" class="chip" role="tab" aria-selected="false" data-podcast-rank-tab="categories">Categorías</button>
+        </div>
+      </div>
+      <div class="genreDetailHero">
+        <span class="genreDetailIcon" id="podcastRankIcon" aria-hidden="true"><span data-ui-icon="mic-vocal" data-icon-size="32"></span></span>
+        <div class="min-w-0">
+          <h2 class="genreDetailTitle" id="podcastRankTitle">Más escuchados</h2>
+          <p class="popularSubtitle hidden" id="podcastRankSubtitle"></p>
+        </div>
+      </div>
+      <label class="genreSearchWrap seeAllSearch" for="podcastRankSearch">
+        <span data-ui-icon="search" data-icon-size="20" aria-hidden="true"></span>
+        <input id="podcastRankSearch" type="search" autocomplete="off" placeholder="Buscar podcast..." aria-label="Buscar podcast...">
+      </label>
+    </div>
+  </div>
+  <div class="discoveryScreenInner genresBody">
+    <div class="genreControls seeAllControls">
+      <span id="podcastRankCount" class="genreResultCount"></span>
+      <div class="genreViewToggle" role="group" aria-label="Vista">
+        <button type="button" class="genreViewBtn" data-podcast-rank-view="list" aria-pressed="false" title="Vista de lista" aria-label="Vista de lista"><span data-ui-icon="menu" data-icon-size="20" aria-hidden="true"></span></button>
+        <button type="button" class="genreViewBtn on" data-podcast-rank-view="cards" aria-pressed="true" title="Vista de tarjetas" aria-label="Vista de tarjetas"><span data-ui-icon="layout-grid" data-icon-size="20" aria-hidden="true"></span></button>
+      </div>
+      <label class="genreSelectWrap seeAllCountWrap" for="podcastRankPageSize"><span class="genreSelectLabel seeAllCountLabel">Mostrar número de elementos</span><select id="podcastRankPageSize" class="inp" aria-label="Mostrar número de elementos"></select></label>
+      <label class="genreSelectWrap" for="podcastRankSort"><span class="genreSelectLabel">Ordenar</span><select id="podcastRankSort" class="inp" aria-label="Ordenar"></select></label>
+    </div>
+    <div id="podcastRankGrid" class="genreStations genreCards grid-cards"></div>
+    <div id="podcastRankCatGrid" class="genreGrid hidden"></div>
+    <p id="podcastRankEmpty" class="genreEmpty hidden">Sin resultados</p>
+    <div id="podcastRankPager" class="genrePager podPager" hidden></div>
+  </div>
+</section>
+<section id="musicRankScreen" class="discoveryScreen hidden" aria-label="Música popular">
+  <div class="genresHeaderBand genreDetailBand">
+    <div class="discoveryScreenInner">
+      <div class="genresTopRow">
+        <button type="button" class="btn discoveryBack" id="musicRankBack" title="Volver" aria-label="Volver">←</button>
+      </div>
+      <div class="genreDetailHero">
+        <span class="genreDetailIcon" id="musicRankIcon" aria-hidden="true"><span data-ui-icon="users" data-icon-size="32"></span></span>
+        <div class="min-w-0">
+          <h2 class="genreDetailTitle" id="musicRankTitle">Artistas populares</h2>
+          <p class="popularSubtitle" id="musicRankSubtitle">Según tu historial de música</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="discoveryScreenInner genresBody">
+    <div class="genreControls seeAllControls">
+      <span id="musicRankCount" class="genreResultCount"></span>
+    </div>
+    <div id="musicRankList" class="genreStations genreRows"></div>
+    <p id="musicRankEmpty" class="genreEmpty hidden">Sin resultados</p>
+  </div>
+</section>
+<section id="globalSearchScreen" class="discoveryScreen hidden" aria-label="Resultados de búsqueda">
+  <div class="genresHeaderBand genreDetailBand">
+    <div class="discoveryScreenInner">
+      <div class="genresTopRow">
+        <button type="button" class="btn discoveryBack" id="gSearchScreenBack" title="Volver" aria-label="Volver">←</button>
+      </div>
+      <div class="genreDetailHero">
+        <span class="genreDetailIcon" aria-hidden="true"><span data-ui-icon="search" data-icon-size="32"></span></span>
+        <div class="min-w-0">
+          <h2 class="genreDetailTitle" id="gSearchScreenTitle">Resultados</h2>
+          <p class="popularSubtitle" id="gSearchScreenSubtitle"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="discoveryScreenInner genresBody">
+    <div id="gSearchScreenResults" class="gSearchResultList"></div>
+    <p id="gSearchScreenEmpty" class="genreEmpty hidden">Sin resultados</p>
+  </div>
+</section>
+<section id="libraryScreen" class="discoveryScreen libraryScreen hidden" aria-label="Favoritos">
+  <div class="libraryHeaderBand">
+    <div class="discoveryScreenInner libraryTopRow">
+      <button type="button" class="btn discoveryBack" id="libraryBack" title="Volver" aria-label="Volver">←</button>
+      <h2 class="libraryTitle" id="libraryTitle">Favoritos</h2>
+    </div>
+  </div>
+  <div id="libraryBody" class="discoveryScreenInner libraryBody"></div>
+</section>
+<div class="modal-bg tvm" id="mGlobalSearch"><div class="modal globalSearchModal" role="dialog" aria-modal="true" aria-labelledby="globalSearchTitle">
+  <div class="flex items-center mobileModalHead"><h3 class="font-bold text-lg flex-1" id="globalSearchTitle">🔎 Buscar en toda la app</h3><button type="button" class="btn mobileModalClose" data-close aria-label="Cerrar">✕</button></div>
+  <div class="globalSearchField"><label class="lbl" for="gSearchQ">Radio y Podcasts</label>
+  <input id="gSearchQ" class="inp" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Emisora, podcast, ciudad o género…"></div>
+  <p id="gSearchHint" class="optionHint">Escribe al menos 2 letras para buscar en Radio y Podcasts.</p>
+  <div id="gSearchResults" class="globalSearchResults"></div>
+</div></div>
+<div class="modal-bg tvm" id="mOfflinePrompt"><div class="modal offlinePromptModal" role="dialog" aria-modal="true" aria-labelledby="offlinePromptTitle">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1" id="offlinePromptTitle">Radio Browser no responde</h3><button type="button" class="btn" data-close aria-label="Cerrar">✕</button></div>
+  <p id="offlinePromptText" class="optionHint">No se pudo conectar con el servidor de Radio Browser. ¿Quieres cargar una copia Parquet offline?</p>
+  <div id="offlinePromptActions" class="offlinePromptActions">
+    <button type="button" class="btn primary" id="offlinePromptParquet">📂 Cargar copia Parquet offline</button>
+    <button type="button" class="btn hidden" id="offlinePromptCache">💾 Usar copia guardada en el navegador</button>
+    <button type="button" class="btn" id="offlinePromptFile">📄 Elegir archivo Parquet…</button>
+    <button type="button" class="btn" id="offlinePromptRetry">🔄 Reintentar conexión</button>
+    <button type="button" class="btn" id="offlinePromptCancel">Continuar sin cargar radios</button>
+  </div>
+</div></div>
+<input type="file" id="fileParquetOffline" accept=".parquet,application/octet-stream" class="hidden">
+<nav class="mobileBottom appBottom" id="appBottom" aria-label="Navegación principal">
+  <button type="button" data-app-nav="search"><span aria-hidden="true">🔎</span><small>Buscar</small></button>
+  <button type="button" data-app-nav="explore"><span class="mobileNavIcon" aria-hidden="true"><span data-ui-icon="compass" data-icon-size="24"></span></span><small>Explorar</small></button>
+  <button type="button" data-app-nav="radio"><span aria-hidden="true">📻</span><small>Radio</small></button>
+  <button type="button" data-app-nav="podcasts"><span aria-hidden="true">🎙️</span><small>Podcasts</small></button>
+  <button type="button" data-app-nav="map"><span aria-hidden="true">🗺️</span><small>Mapa</small></button>
+</nav>

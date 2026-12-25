@@ -1,0 +1,281 @@
+package com.sergiocastrodiazonline.radiopodcastsfm
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.view.ViewGroup
+import android.webkit.GeolocationPermissions
+import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.URLUtil
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import org.json.JSONObject
+
+/**
+ * Contenedor Android de Mi Radio FM: carga la web publicada en GitHub Pages
+ * (BuildConfig.SITE_URL) y le añade lo que un navegador incrustado no trae:
+ * descargas a Descargas, compartir, ubicación, selector de archivos y enlaces externos.
+ *
+ * La reproducción la hace la propia web (HTMLAudio/WebAudio): no se pausa el WebView
+ * al pasar la app a segundo plano para que la radio siga sonando con la pantalla apagada.
+ */
+class MainActivity : ComponentActivity() {
+
+    private lateinit var web: WebView
+    private var webDead = false
+    private var visible = false
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var shim: String? = null
+    private val geoWaiting = mutableListOf<Pair<String, GeolocationPermissions.Callback>>()
+
+    private val filePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        var uris: Array<Uri>? = null
+        val data = res.data
+        if (res.resultCode == RESULT_OK && data != null) {
+            val clip = data.clipData
+            uris = if (clip != null) Array(clip.itemCount) { clip.getItemAt(it).uri }
+            else data.data?.let { arrayOf(it) }
+        }
+        fileCallback?.onReceiveValue(uris)
+        fileCallback = null
+    }
+
+    private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        val granted = hasLocation()
+        val pending = geoWaiting.toList()
+        geoWaiting.clear()
+        pending.forEach { (origin, callback) -> callback.invoke(origin, granted, granted) }
+    }
+
+    /** Crea la parte web. Se puede volver a llamar si Android la cierra por falta de memoria. */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createWeb() {
+        val view = WebView(this)
+        web = view
+        view.setBackgroundColor(ContextCompat.getColor(this, R.color.bg))
+        setContentView(view)
+
+        // Deja sitio a la barra de estado, la "muesca" de la cámara y la barra de navegación.
+        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
+            val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+
+        with(view.settings) {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            // La web va por https y muchas emisoras/logos son http: sin esto el navegador los bloquea.
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            setJavaScriptCanOpenWindowsAutomatically(true)
+            setSupportMultipleWindows(false)      // los enlaces "target=_blank" pasan por shouldOverrideUrlLoading
+            cacheMode = WebSettings.LOAD_DEFAULT
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            userAgentString = "$userAgentString MiRadioFMApp/1.0"
+        }
+        view.addJavascriptInterface(RadioBridge(this), "AndroidRadio")
+
+        view.webViewClient = object : WebViewClient() {
+            // Sin esto, si Android cierra la parte web para liberar memoria se caería la app entera
+            override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean {
+                if (v !== web) return true
+                webDead = true
+                fileCallback = null
+                (v.parent as? ViewGroup)?.removeView(v)
+                v.destroy()
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    if (webDead && visible) { createWeb(); web.loadUrl(SITE_URL) }
+                }
+                return true
+            }
+
+            override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
+                val u = request.url
+                val scheme = u.scheme?.lowercase() ?: return false
+                if (scheme == "http" || scheme == "https") {
+                    if (isAppUrl(u)) return false
+                    openExternal(u.toString())
+                    return true
+                }
+                if (scheme == "about" || scheme == "blob" || scheme == "data" || scheme == "javascript") return false
+                openExternal(u.toString())
+                return true
+            }
+
+            override fun onPageFinished(v: WebView, url: String?) {
+                super.onPageFinished(v, url)
+                injectShim(v)
+            }
+        }
+
+        view.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                v: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams
+            ): Boolean {
+                fileCallback?.onReceiveValue(null)
+                fileCallback = callback
+                val mimes = params.acceptTypes.filter { it.contains('/') }
+                // OPEN_DOCUMENT (y no GET_CONTENT): el permiso de lectura se puede conservar
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    type = if (mimes.size == 1) mimes[0] else "*/*"
+                    if (mimes.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, mimes.toTypedArray())
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                }
+                return try {
+                    filePicker.launch(intent); true
+                } catch (e: Exception) {
+                    fileCallback = null; false
+                }
+            }
+
+            override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) {
+                if (origin == null || callback == null) return
+                if (hasLocation()) { callback.invoke(origin, true, true); return }
+                geoWaiting.add(origin to callback)
+                if (geoWaiting.size == 1) {
+                    try {
+                        locationPermission.launch(arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                        ))
+                    } catch (e: Exception) {
+                        geoWaiting.clear()
+                        callback.invoke(origin, false, false)
+                    }
+                }
+            }
+
+            override fun onGeolocationPermissionsHidePrompt() {
+                val pending = geoWaiting.toList()
+                geoWaiting.clear()
+                pending.forEach { (origin, callback) -> callback.invoke(origin, false, false) }
+            }
+
+            override fun onPermissionRequest(request: PermissionRequest?) {
+                // La app no necesita cámara ni micrófono.
+                request?.deny()
+            }
+        }
+
+        // Descargas que no pasan por <a download> (blob: se resuelve en la web con __miRadioSave)
+        view.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
+            if (url.startsWith("blob:") || url.startsWith("data:")) {
+                view.evaluateJavascript(
+                    "window.__miRadioSave&&window.__miRadioSave(${JSONObject.quote(url)},${JSONObject.quote(name)})",
+                    null
+                )
+            } else if (url.startsWith("http://") || url.startsWith("https://")) {
+                Downloads.enqueue(applicationContext, url, name, mimeType, userAgent)
+            }
+        }
+
+        webDead = false
+    }
+
+    private fun injectShim(v: WebView) {
+        try {
+            val js = shim ?: assets.open("native-shim.js").bufferedReader(Charsets.UTF_8).use { it.readText() }.also { shim = it }
+            v.evaluateJavascript(js, null)
+        } catch (e: Exception) { }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
+        createWeb()
+
+        // Atrás: primero cierra ventanas de la web; si no hay, la app va al fondo (la radio sigue)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (webDead) { moveTaskToBack(true); return }
+                web.evaluateJavascript("(window.nativeBack&&window.nativeBack())?1:0") { r ->
+                    if (r != "1") { if (web.canGoBack()) web.goBack() else moveTaskToBack(true) }
+                }
+            }
+        })
+
+        val restored = savedInstanceState != null && web.restoreState(savedInstanceState) != null
+        if (!restored) {
+            val deep = intent?.data?.toString()?.takeIf { u -> isAppUrl(Uri.parse(u)) }
+            web.loadUrl(deep ?: SITE_URL)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val data = intent.data ?: return
+        if (!webDead && isAppUrl(data)) web.loadUrl(data.toString())
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (!webDead) web.saveState(outState)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        visible = true
+        if (webDead) { createWeb(); web.loadUrl(SITE_URL) }
+    }
+
+    override fun onStop() {
+        visible = false
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (!webDead) web.destroy()
+        super.onDestroy()
+    }
+
+    private fun hasLocation(): Boolean {
+        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        return fine || coarse
+    }
+
+    fun openExternal(url: String) {
+        if (url.isBlank()) return
+        val u = Uri.parse(url)
+        val scheme = u.scheme?.lowercase() ?: return
+        if (scheme !in setOf("http", "https", "mailto", "tel", "sms", "geo", "market")) return
+        try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (e: Exception) { }
+    }
+
+    companion object {
+        val SITE_URL: String = BuildConfig.SITE_URL
+        val SITE_HOST: String = Uri.parse(SITE_URL).host ?: ""
+        val SITE_PATH: String = (Uri.parse(SITE_URL).path ?: "/").trimEnd('/').ifEmpty { "/" }
+
+        fun isAppUrl(u: Uri): Boolean {
+            if (!u.host.equals(SITE_HOST, ignoreCase = true)) return false
+            if (SITE_PATH == "/") return true
+            val path = u.path ?: "/"
+            return path == SITE_PATH || path.startsWith("$SITE_PATH/")
+        }
+    }
+}

@@ -1,0 +1,86 @@
+<section id="podcasts" aria-label="Podcasts">
+  <header id="podTop">
+    <div id="podBar">
+      <button type="button" id="podNavToggle" class="appLogo podNavToggle" aria-label="Mostrar u ocultar navegación de Podcasts" aria-expanded="true"><img src="icon.svg" alt=""></button>
+      <div class="podTitleBox min-w-0">
+        <h2>Podcasts</h2>
+        <p id="podSubtitle">Podcasts</p>
+      </div>
+      <div class="podSearchBox">
+        <span aria-hidden="true">🔎</span>
+        <input id="podQ" class="inp" type="search" inputmode="search" enterkeyhint="search" placeholder="Buscar podcast, autor o tema…" aria-label="Buscar podcasts" autocomplete="off">
+      </div>
+      <button type="button" id="podMenuBtn" class="btn podIconBtn" aria-label="Ajustes" title="Ajustes">⚙️</button>
+    </div>
+    <div id="podInfo">
+      <span id="podCount"></span>
+      <span id="podEstado" aria-live="polite"></span>
+    </div>
+  </header>
+
+  <div id="podBody">
+    <section id="podHome" hidden aria-label="Podcasts destacados"></section>
+
+    <div id="podListWrap">
+      <div id="podGrid" class="grid-cards podcastGrid"></div>
+      <div id="podEmpty" class="podEmpty" hidden></div>
+      <div id="podMore" class="podMore"></div>
+      <div id="podPager" class="podPager" hidden></div>
+    </div>
+  </div>
+
+  <audio id="podAudio" preload="none"></audio>
+
+  <div class="modal-bg tvm" id="mPodcastInfo" role="presentation">
+    <div class="modal podInfoModal" role="dialog" aria-modal="true" aria-labelledby="podInfoTitle">
+      <div class="flex items-center podInfoTop">
+        <h3 id="podInfoTitle" class="font-bold text-lg flex-1 min-w-0">Podcast</h3>
+        <button type="button" class="btn" data-close aria-label="Cerrar">✕</button>
+      </div>
+      <div id="podInfoBody"></div>
+    </div>
+  </div>
+
+  <div class="modal-bg tvm" id="mPodEpisodes" role="presentation">
+    <div class="modal podEpisodesModal" role="dialog" aria-modal="true" aria-labelledby="podEpTitle">
+      <div class="flex items-center podInfoTop">
+        <div class="min-w-0 flex-1">
+          <h3 id="podEpTitle" class="font-bold text-lg">Episodios</h3>
+          <p id="podEpSub" class="podEpSub"></p>
+        </div>
+        <button type="button" class="btn" data-close aria-label="Cerrar">✕</button>
+      </div>
+      <div class="podSearchBox podEpSearchBox">
+        <span aria-hidden="true">🔎</span>
+        <input id="podEpSearch" class="inp" type="search" inputmode="search" enterkeyhint="search" placeholder="Buscar episodio por título…" aria-label="Buscar episodios" autocomplete="off">
+      </div>
+      <div id="podEpBody"></div>
+    </div>
+  </div>
+  <div class="modal-bg" id="mPodSleep" role="presentation">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="podSleepTitle">
+      <div class="flex items-center">
+        <h3 class="font-bold text-lg flex-1" id="podSleepTitle">🌙 Temporizador de apagado</h3>
+        <button type="button" class="btn" data-close aria-label="Cerrar">✕</button>
+      </div>
+      <p class="text-xs text-slate-400 mt-1">El volumen bajará gradualmente hasta detener el podcast.</p>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4" role="group" aria-label="Minutos hasta el apagado">
+        <button type="button" class="btn primary sleepChoice" data-pod-sleep="15">15 min</button>
+        <button type="button" class="btn primary sleepChoice" data-pod-sleep="30">30 min</button>
+        <button type="button" class="btn primary sleepChoice" data-pod-sleep="45">45 min</button>
+        <button type="button" class="btn primary sleepChoice" data-pod-sleep="60">60 min</button>
+      </div>
+      <form id="podSleepCustomForm" class="sleepCustom" novalidate>
+        <label class="lbl" for="podSleepCustomMinutes">O elige otros minutos</label>
+        <div class="sleepCustomRow">
+          <input id="podSleepCustomMinutes" class="inp" type="number" min="1" max="1440" step="1" inputmode="numeric" autocomplete="off" placeholder="Ej. 90" aria-describedby="podSleepCustomHint" required>
+          <button type="submit" class="btn primary" id="podSleepCustomStart">Iniciar</button>
+        </div>
+        <p id="podSleepCustomHint" class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-1">Escribe un número entero entre 1 y 1440 minutos (24 horas).</p>
+      </form>
+      <p id="podSleepStatus" class="text-sm mt-4" aria-live="polite">Elige cuánto tiempo quieres que siga sonando.</p>
+      <button type="button" class="row hidden" id="podSleepCancel">🚫 Cancelar el temporizador</button>
+    </div>
+  </div>
+
+</section>

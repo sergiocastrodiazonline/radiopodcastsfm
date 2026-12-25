@@ -1,0 +1,13 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "http://127.0.0.1:4173",
+      "localStorage": [
+        { "name": "onboardingLanguage", "value": "\"es\"" },
+        { "name": "onboardingTour", "value": "true" },
+        { "name": "privacyAccepted", "value": "true" }
+      ]
+    }
+  ]
+}

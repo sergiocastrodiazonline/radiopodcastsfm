@@ -1,0 +1,27 @@
+<!-- Reproductor -->
+<div id="player">
+  <div id="pGrid">
+    <div class="pleft">
+      <div class="pcover" id="pCover">📻</div>
+      <div class="pinfo">
+        <div class="prow"><span class="pill" id="pPill"><i></i><span id="pState">EN ESPERA</span></span><span class="pnote" id="pNote">• Directo</span></div>
+        <div id="pName" class="pname">Selecciona una emisora</div>
+        <div id="pSub" class="psub">🎙️ Radio Browser</div>
+      </div>
+    </div>
+    <div class="pmid">
+      <button class="pico" id="btnPrev" title="Emisora anterior" aria-label="Emisora anterior"></button>
+      <button class="pplay" id="btnPlay" title="Reproducir / pausa" aria-label="Reproducir o pausar"></button>
+      <button class="pico" id="btnNext" title="Siguiente emisora" aria-label="Siguiente emisora"></button>
+      <button class="pico" id="btnSleep" title="Temporizador de apagado" aria-label="Temporizador de apagado" aria-haspopup="dialog" aria-pressed="false">⏲</button>
+    </div>
+    <div class="pright" id="pActions">
+      <button class="pr" id="btnEq" title="Ecualizador"></button>
+      <button class="pr" id="btnFav" title="Añadir a favoritas"></button>
+      <button class="pr" id="btnShare" title="Compartir por WhatsApp"></button>
+      <button class="pr" id="btnCast" title="Enviar a Chromecast, altavoz o teléfono"></button>
+      <button class="pr" id="btnMute" title="Silenciar"></button>
+      <div class="pvol"><input id="vol" type="range" min="0" max="1" step="0.01" value="1" title="Volumen" aria-label="Volumen"><span id="volPct">100%</span></div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,60 @@
+# Dependencias y compilaciones
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+
+# Datos pesados y generados (los parquet se cargan de data/ o de Hugging Face)
+data/*.parquet
+data/*.bin
+
+# Scripts de generación locales
+scripts/
+
+# Pruebas y sus resultados
+.playwright/
+test-results/
+playwright-report/
+
+# Registros y archivos temporales
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+.cache/
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Archivos comprimidos sueltos
+*.zip
+
+# Android / Gradle: nunca subir claves ni salidas de compilación
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.cxx/
+android/.externalNativeBuild/
+*.keystore
+*.jks
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/

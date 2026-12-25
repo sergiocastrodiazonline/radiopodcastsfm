@@ -1,0 +1,65 @@
+<input type="file" id="fileBackup" accept=".json,application/json" class="hidden">
+<div id="langPop" role="listbox" aria-label="Idioma / Language" data-notr></div>
+<div id="dsMenu"><div class="dsBox">
+  <div class="flex items-center gap-3"><div class="text-4xl">📻</div><div class="flex-1 min-w-0"><h2 class="text-xl font-extrabold" id="dsTitle">Cargar radios</h2><p class="text-xs text-slate-400" id="dsSubtitle">Radio Browser en línea o copias offline en Parquet.</p></div><button class="btn" id="dsClose" aria-label="Cerrar">✕</button></div>
+  <div id="dsBusy" class="dsBusy hidden" role="status" aria-live="polite" aria-atomic="true"><span class="dsBusySpinner" aria-hidden="true"></span><div class="min-w-0 flex-1"><strong id="dsBusyText">Cargando conjunto…</strong><p>El conjunto anterior ya se ha cerrado.</p></div><button type="button" class="btn" id="dsBusyCancel">Cancelar</button></div>
+  <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-4 hidden" id="dsNameHint"></p>
+  <div id="dsOfflineHead" class="dsOfflineHead hidden"><div><h3>Radio offline (Parquet y ORB)</h3><p>Elige una copia Parquet detectada o una lista guardada en este navegador. Los enlaces ORB solo se cargan desde el Parquet.</p></div></div>
+  <div id="dsList" class="hidden"></div>
+  <section id="dsSourcePicker" class="dsPicker hidden" aria-labelledby="dsSourceTitle">
+    <div class="dsPickHead">
+      <button type="button" class="btn" id="dsSourceBack" aria-label="Cerrar">←</button>
+      <div class="min-w-0 flex-1"><h3 id="dsSourceTitle">¿Qué copia de Radio Browser quieres cargar?</h3><p>Después podrás elegir países y colecciones como siempre.</p></div>
+    </div>
+    <div class="dsSourceChoices">
+      <button type="button" class="dsSourceChoice" id="dsSourceOnline"><span class="dsOptionIcon" aria-hidden="true">🌐</span><span><strong>Copia online</strong><small>Descarga el catálogo actualizado y guárdalo en caché.</small></span></button>
+      <button type="button" class="dsSourceChoice" id="dsSourceOffline"><span class="dsOptionIcon" aria-hidden="true">💾</span><span><strong>Copia offline</strong><small>Usa una copia Parquet disponible sin descargar Radio Browser.</small></span></button>
+    </div>
+    <p id="dsSourceOfflineNote" class="dsPickNotice hidden" role="status"></p>
+  </section>
+  <section id="dsPicker" class="dsPicker hidden" aria-labelledby="dsPickTitle">
+    <div class="dsPickHead">
+      <button type="button" class="btn" id="dsPickBack" aria-label="Volver">←</button>
+      <div class="min-w-0 flex-1"><h3 id="dsPickTitle">Elige qué quieres escuchar</h3><p id="dsPickSource">Selecciona antes de descargar.</p></div>
+    </div>
+    <label class="dsOption dsOptionAll" for="dsPickAll"><input type="checkbox" id="dsPickAll"><span class="dsOptionIcon" aria-hidden="true">🌍</span><span class="min-w-0 flex-1"><strong>Conjunto completo</strong><small>Descarga todo el catálogo. Al elegirlo se desactivan los demás filtros.</small></span></label>
+    <div id="dsPickLoading" class="dsPickNotice" role="status">Buscando países disponibles…</div>
+    <div id="dsPickContent" class="dsPickGrid">
+      <fieldset class="dsPickPane"><legend>Países <span id="dsPickCountryN"></span></legend><input id="dsPickSearch" class="inp" type="search" placeholder="Buscar país…" autocomplete="off"><div id="dsPickCountries" class="dsPickOptions"></div></fieldset>
+      <fieldset class="dsPickPane"><legend>Filtros y colecciones</legend><p class="dsPickHint">Puedes combinar varios. Los géneros se suman y Top 100 limita el resultado final.</p><div id="dsPickFilters" class="dsPickOptions"></div><p id="dsPickFilterNote" class="dsPickHint hidden"></p></fieldset>
+    </div>
+    <div class="dsPickFooter"><p id="dsPickSummary" role="status">Elige uno o varios países o filtros.</p><button type="button" class="btn primary" id="dsPickApply" disabled>Cargar selección</button></div>
+  </section>
+  <section id="dsProxyBox" class="dsProxy" aria-labelledby="dsProxyTitle">
+    <div class="font-bold text-sm" id="dsProxyTitle">🛰️ Proxy CORS local (opcional)</div>
+    <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-1">Configúralo antes de elegir un conjunto. Se comparte con Opciones y se guarda en este navegador.</p>
+    <div class="dsProxyGrid mt-2">
+      <div>
+        <label class="lbl" for="dsProxy" style="margin-top:0">Dirección del proxy</label>
+        <input id="dsProxy" data-notr class="inp" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="http://localhost:8000/proxy?url=">
+      </div>
+      <div>
+        <label class="lbl" for="dsProxyMode" style="margin-top:0">Cuándo usarlo</label>
+        <select id="dsProxyMode" class="inp"><option value="fallback">Solo si falla la conexión directa</option><option value="always">Listas, metadatos y APIs</option><option value="all">También para el audio</option></select>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
+      <button type="button" class="btn primary" id="dsProxySave">Guardar</button>
+      <button type="button" class="btn" id="dsProxyTest">🧪 Probar</button>
+      <button type="button" class="btn" id="dsProxyClr">🧹 Quitar</button>
+    </div>
+    <p id="dsProxyMsg" class="text-[length:calc(11px_*_var(--font-scale))] mt-2" style="color:var(--mut)"></p>
+    <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-1">Usa la dirección que muestra server.py: localhost en este equipo o su IP local en móvil/iPad. Admite ?url=, una ruta con {url} o una URL base. Sin proxy, las peticiones se hacen directamente.</p>
+  </section>
+  <div class="mt-4 flex flex-wrap gap-2" id="dsActs"><button type="button" class="btn" id="dsAddParquet">📄 Abrir archivo Parquet…</button><button type="button" class="btn" id="dsRescan">🔄 Buscar de nuevo</button></div>
+  <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-3" id="dsFoot">Las copias Parquet incluidas desde <code>/assets</code> o detectadas en <code>/data</code> se abren desde la opción offline de Radio. Si no hay Parquet disponible, no se cargan enlaces ORB.</p>
+</div></div>
+<div class="modal-bg" id="mExp"><div class="modal">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1" id="eTitle">📤 Exportar emisoras</h3><button class="btn" data-close>✕</button></div>
+  <label class="lbl">¿Qué exportar?</label><select id="eScope" class="inp"></select>
+  <label class="lbl">Formato</label>
+  <select id="eFmt" class="inp"><option value="json">JSON (se puede volver a cargar)</option><option value="csv">CSV</option><option value="xml">XML</option><option value="m3u">M3U</option><option value="m3u8">M3U8</option><option value="pls">PLS</option><option value="txt">TXT</option><option value="xspf">XSPF</option><option value="ttl">TTL (Turtle)</option><option value="parquet">Parquet</option></select>
+  <label class="row" id="eOnlyRow" style="cursor:pointer"><input type="checkbox" id="eOnlyS"> Solo emisoras con stream directo</label>
+  <div class="flex gap-2 mt-4"><button class="btn flex-1" data-close>Cancelar</button><button class="btn primary flex-1" id="eGo">Exportar</button></div>
+  <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-3">Para copiar favoritas, historial y ecualizador usa «Guardar copia (todo)» en Opciones.</p>
+</div></div>
