@@ -2309,6 +2309,7 @@ function rebuild() {
   S.byId = new Map(S.all.map(s => [s.id, s]));
   RMAP.setStations(S.all);
   scheduleNativeStationsSync();
+  try { tryNativePendingStation(); } catch {}
   setSubtitle();
   if ($('#mCustom')?.classList.contains('on')) renderCustomList();
   fillCountries();
@@ -2996,11 +2997,11 @@ function markPlaying() {
 /* ---------- Favoritas / recientes ---------- */
 function toggleFav(id) {
   if (S.favs.has(id)) S.favs.delete(id); else S.favs.add(id);
-  saveFavs(); updateFavBtn();
+  saveFavs(); updateFavBtn(); scheduleNativeStationsSync();
   if (S.tab === 'favs') applyFilters();
   else { $$(`.card[data-id="${id}"] [data-act="fav"]`).forEach(b => { const on = S.favs.has(id); b.classList.toggle('fav', on); b.textContent = on ? '★' : '☆'; }); const nFavs = $('#nFavs'); if (nFavs) nFavs.textContent = favLabel(); }
 }
-function pushRecent(id) { S.recents = [id, ...S.recents.filter(x => x !== id)].slice(0, 1000); IDB.set(rKey(), S.recents); syncPlayer(); }
+function pushRecent(id) { S.recents = [id, ...S.recents.filter(x => x !== id)].slice(0, 1000); IDB.set(rKey(), S.recents); scheduleNativeStationsSync(); syncPlayer(); }
 function removeRecentStation(id) {
   const key = String(id);
   if (!S.recents.some(x => String(x) === key)) return false;
@@ -3441,22 +3442,62 @@ window.__miRadioMediaAction = action => {
   else if (action === 'toggle') togglePlay();
   else if (action === 'pause' || action === 'stop') userPause();
 };
-window.__miRadioPlayStation = id => {
-  const st = S.byId?.get(String(id)) || (S.all || []).find(s => String(s.id) === String(id));
+var nativePendingStationId = '';
+var nativePendingRetryTimer = 0;
+function findNativeStation(id) {
+  const key = String(id ?? '').trim();
+  if (!key) return null;
+  return S.byId?.get(key) || (S.all || []).find(s => String(s.id) === key) || null;
+}
+function tryNativePendingStation() {
+  if (!nativePendingStationId) return false;
+  const st = findNativeStation(nativePendingStationId);
   if (!st || !st.s) return false;
+  nativePendingStationId = '';
+  if (nativePendingRetryTimer) { clearInterval(nativePendingRetryTimer); nativePendingRetryTimer = 0; }
   try { if (PODCASTS.abierto) PODCASTS.close(); } catch {}
   play(st, true);
   return true;
+}
+function armNativePendingRetry() {
+  if (nativePendingRetryTimer) return;
+  let tries = 0;
+  nativePendingRetryTimer = setInterval(() => {
+    tries += 1;
+    if (tryNativePendingStation() || tries >= 40) {
+      clearInterval(nativePendingRetryTimer);
+      nativePendingRetryTimer = 0;
+    }
+  }, 500);
+}
+window.__miRadioPlayStation = id => {
+  const key = String(id ?? '').trim();
+  if (!key) return false;
+  nativePendingStationId = key;
+  if (tryNativePendingStation()) return true;
+  // Android Auto puede arrancar la web antes de que termine de cargar el catálogo.
+  // Dejamos la emisora pendiente y la reproducimos en cuanto esté disponible.
+  armNativePendingRetry();
+  return false;
 };
 function syncNativeStations() {
   try {
     const bridge = window.AndroidRadio;
     if (!bridge || typeof bridge.setStations !== 'function') return;
-    const list = (S.all || []).filter(s => s && s.s).map(s => ({
-      id: String(s.id), n: String(s.n || ''), c: String(s.c || ''), p: String(s.p || ''),
-      cc: String(s.cc || ''), logo: String(LOGO.cache[s.id] || ''),
-    }));
-    bridge.setStations(JSON.stringify(list));
+    const ids = new Set((S.all || []).map(s => String(s.id)));
+    const list = (S.all || []).filter(s => s && s.s).map(s => {
+      const cc = stationCountry(s);
+      return {
+        id: String(s.id), n: String(s.n || ''), c: String(s.c || ''),
+        p: primaryGenre(s) || '',
+        cn: countryDisplayName(cc || s.p || ''),
+        cc: String(cc || s.cc || s.p || ''),
+        logo: String(LOGO.cache[s.id] || ''),
+      };
+    });
+    const favorites = [...favoriteStationIds()].map(String).filter(id => ids.has(id));
+    const recents = (S.recents || []).map(String).filter(id => ids.has(id)).slice(0, 100);
+    bridge.setStations(JSON.stringify({ v: 2, stations: list, favorites, recents }));
   } catch {}
 }
 function scheduleNativeStationsSync() {
@@ -3467,6 +3508,7 @@ window.__miRadioResume = () => {
   try { if (STREAMS.want && !STREAMS.live) retryRadioNow(); } catch {}
   try { checkAppUpdate?.(); } catch {}
   syncNativeStations();
+  try { tryNativePendingStation(); } catch {}
   try { if (window.__miRadioPodcastResume) window.__miRadioPodcastResume(); } catch {}
 };
 window.__miRadioUpdateAvailable = (version, url) => {
@@ -5769,16 +5811,29 @@ function captureCandidates() {
   const out = [];
   const add = value => {
     const cleaned = cleanUrl(value); if (!cleaned) return;
-    const variants = location.protocol === 'https:' ? [httpsUp(cleaned), cleaned] : [cleaned];
+    const variants = location.protocol === 'https:' && !isNativeApp() ? [httpsUp(cleaned), cleaned] : [cleaned];
     for (const url of variants) if (/^https?:\/\//i.test(url) && !out.includes(url)) out.push(url);
   };
   add(S.curUrl); add(STREAMS.raw); if (S.current) add(GOOD[S.current.id]);
   for (const url of (STREAMS.cands || [])) add(url);
   return out;
 }
+function nativeCaptureProxyBase() {
+  try {
+    if (!isNativeApp() || proxyOn()) return '';
+    const base = String(window.AndroidRadio.captureProxy?.() || '');
+    return /^http:\/\/127\.0\.0\.1:\d+\/[^\s]+$/.test(base) ? base : '';
+  } catch { return ''; }
+}
 function captureAttemptUrls(url) {
   const out = [];
   const add = value => { if (value && !out.includes(value)) out.push(value); };
+  const nativeProxy = nativeCaptureProxyBase();
+  if (nativeProxy && /^https?:\/\//i.test(url)) {
+    // En la APK el proxy local añade CORS: sin él WebAudio grabaría silencio.
+    add(nativeProxy + encodeURIComponent(url));
+    return out;
+  }
   const canProxy = proxyOn() && !isProxied(url);
   const preferProxy = canProxy && (PXV.mode === 'all' || pxHostGood(url));
   if (preferProxy) { add(proxify(url)); add(url); }
@@ -5789,7 +5844,8 @@ async function openHiddenCapture(session, src) {
   if (session.cancelled) throw new Error('cancelled');
   const ctx = ensureAudioContext();
   const el = new Audio();
-  if (proxyOn()) el.crossOrigin = 'anonymous'; else applyNoCrossOrigin(el);
+  const captureProxy = nativeCaptureProxyBase();
+  if (proxyOn() || (captureProxy && String(src).startsWith(captureProxy))) el.crossOrigin = 'anonymous'; else applyNoCrossOrigin(el);
   el.preload = 'auto';
   el.setAttribute('playsinline', ''); el.style.display = 'none'; el.setAttribute('aria-hidden', 'true');
   document.body.appendChild(el);

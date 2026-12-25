@@ -162,7 +162,8 @@ class RadioBridge(private val act: MainActivity) {
 
     @JavascriptInterface
     fun setStations(json: String?) {
-        main.post { StationStore.update(act.applicationContext, json) }
+        // El parseo y la escritura se hacen fuera del hilo principal para no bloquear Android Auto.
+        StationStore.update(act.applicationContext, json)
     }
 
     @JavascriptInterface
@@ -185,4 +186,8 @@ class RadioBridge(private val act: MainActivity) {
     fun appVersion(): String = try {
         act.packageManager.getPackageInfo(act.packageName, 0).versionName ?: ""
     } catch (e: Exception) { "" }
+
+    /** Proxy local con CORS para que la grabación por WebAudio no salga silenciosa en la APK. */
+    @JavascriptInterface
+    fun captureProxy(): String = try { CaptureProxy.baseUrl() } catch (e: Exception) { "" }
 }
