@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,7 +8,7 @@ plugins {
 // Dirección de la web que carga la app (GitHub Pages). El workflow la pasa en SITE_URL.
 val siteUrl: String = (System.getenv("SITE_URL")?.trim().orEmpty().ifEmpty { "https://sergiocastrodiazonline.github.io/radiopodcastsfm/" })
     .let { if (it.endsWith("/")) it else "$it/" }
-val siteUri = java.net.URI(siteUrl)
+val siteUri = URI(siteUrl)
 val siteHost: String = siteUri.host ?: "sergiocastrodiazonline.github.io"
 val sitePath: String = siteUri.path?.trimEnd('/')?.ifEmpty { "/" } ?: "/"
 
