@@ -2,9 +2,13 @@ package com.sergiocastrodiazonline.radiopodcastsfm
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.GeolocationPermissions
@@ -26,7 +30,7 @@ import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
 
 /**
- * Contenedor Android de Mi Radio FM: carga la web publicada en GitHub Pages
+ * Contenedor Android de RADIOPODCASTSFM: carga la web publicada en GitHub Pages
  * (BuildConfig.SITE_URL) y le añade lo que un navegador incrustado no trae:
  * descargas a Descargas, compartir, ubicación, selector de archivos y enlaces externos.
  *
@@ -41,6 +45,18 @@ class MainActivity : ComponentActivity() {
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var shim: String? = null
     private val geoWaiting = mutableListOf<Pair<String, GeolocationPermissions.Callback>>()
+    private var notifier: MediaNotifier? = null
+    private var askedNotif = false
+
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) notifier?.refresh()
+    }
+
+    private val mediaActionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == MediaNotifier.ACTION_TOGGLE) mediaAction("toggle")
+        }
+    }
 
     private val filePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         var uris: Array<Uri>? = null
@@ -91,7 +107,7 @@ class MainActivity : ComponentActivity() {
             setSupportZoom(false)
             builtInZoomControls = false
             displayZoomControls = false
-            userAgentString = "$userAgentString MiRadioFMApp/1.0"
+            userAgentString = "$userAgentString RADIOPODCASTSFMApp/1.0"
         }
         view.addJavascriptInterface(RadioBridge(this), "AndroidRadio")
 
@@ -206,6 +222,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         createWeb()
+        try {
+            ContextCompat.registerReceiver(
+                this, mediaActionReceiver, IntentFilter(MediaNotifier.ACTION_TOGGLE), ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        } catch (_: Exception) {}
 
         // Atrás: primero cierra ventanas de la web; si no hay, la app va al fondo (la radio sigue)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -248,6 +269,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        try { unregisterReceiver(mediaActionReceiver) } catch (_: Exception) {}
+        notifier?.release()
         if (!webDead) web.destroy()
         super.onDestroy()
     }
@@ -256,6 +279,30 @@ class MainActivity : ComponentActivity() {
         val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         return fine || coarse
+    }
+
+    fun updateMedia(title: String?, artist: String?, station: String?, artUrl: String?, playing: Boolean) {
+        if (playing) askNotifPermission()
+        val n = notifier ?: MediaNotifier(this).also { notifier = it }
+        n.update(title, artist, station, artUrl, playing)
+    }
+
+    private fun askNotifPermission() {
+        if (Build.VERSION.SDK_INT < 33 || askedNotif) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        askedNotif = true
+        try { notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) } catch (_: Exception) {}
+    }
+
+    fun mediaAction(action: String) {
+        if (webDead) return
+        runOnUiThread {
+            try {
+                web.evaluateJavascript(
+                    "window.__miRadioMediaAction&&window.__miRadioMediaAction(${JSONObject.quote(action)})", null
+                )
+            } catch (_: Exception) {}
+        }
     }
 
     fun openExternal(url: String) {

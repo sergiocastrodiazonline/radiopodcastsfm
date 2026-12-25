@@ -14,7 +14,7 @@ object Downloads {
             val file = (name ?: "").ifBlank { URLUtil.guessFileName(url, null, mime) }.ifBlank { "descarga" }
             val req = DownloadManager.Request(Uri.parse(url))
                 .setTitle(file)
-                .setDescription("Mi Radio FM")
+                .setDescription("RADIOPODCASTSFM")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(true)

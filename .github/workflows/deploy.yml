@@ -105,19 +105,18 @@ jobs:
         if: always()
         run: rm -f android/app/release.keystore
 
-      - run: cp android/app/build/outputs/apk/release/app-release.apk MiRadioFM.apk
+      - run: cp android/app/build/outputs/apk/release/app-release.apk RADIOPODCASTSFM.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MiRadioFM-apk
-          path: MiRadioFM.apk
+          name: RADIOPODCASTSFM-apk
+          path: RADIOPODCASTSFM.apk
 
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: app-android-${{ github.run_number }}
-          name: Mi Radio FM para Android (compilación ${{ github.run_number }})
+          name: RADIOPODCASTSFM para Android
           body: |
-            Descarga **MiRadioFM.apk** desde el móvil e instálalo (permite instalar apps de fuera de la tienda).
-            Compilación nº ${{ github.run_number }}.
-          files: MiRadioFM.apk
+            Descarga **RADIOPODCASTSFM.apk** desde el móvil e instálalo (permite instalar apps de fuera de la tienda).
+          files: RADIOPODCASTSFM.apk
           make_latest: true

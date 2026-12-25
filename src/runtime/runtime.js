@@ -3007,7 +3007,8 @@ const EQ = { on: false, bypass: false, gains: [0, 0, 0, 0, 0], bad: new Set(), n
 const eqProcessing = () => EQ.on && !EQ.bypass;
 const EQ_BANDS = [[60, 'lowshelf'], [230, 'peaking'], [910, 'peaking'], [3600, 'peaking'], [14000, 'highshelf']];
 const PLAYER_LOCKS = { sleep: false, recording: false };
-function recordingProxyReady() { try { return proxyOn(); } catch { return false; } }
+const isNativeApp = () => { try { return !!window.AndroidRadio; } catch { return false; } };
+function recordingProxyReady() { try { return isNativeApp() || proxyOn(); } catch { return false; } }
 function syncPlayerLocks() {
   const sleep = PLAYER_LOCKS.sleep, recording = PLAYER_LOCKS.recording;
   const sleepBtn = $('#btnSleep'), recBtn = $('#btnRecord');
@@ -3073,8 +3074,8 @@ function makeAudio(cors) {
 }
 function bindAudio(a) {
   const live = f => (...x) => { if (a === audio) f(...x); };
-  a.addEventListener('playing', live(() => { streamOk(); setStatus('● EN DIRECTO'); setBtn(); if (S.curUrl) startMeta(S.curUrl, playToken); }));
-  a.addEventListener('pause', live(() => { if (!STREAMS.dead) setStatus('En pausa'); setBtn(); stopMeta(); }));
+  a.addEventListener('playing', live(() => { streamOk(); setStatus('● EN DIRECTO'); setBtn(); try { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing'; } catch {} syncNativeMedia(true); if (S.curUrl) startMeta(S.curUrl, playToken); }));
+  a.addEventListener('pause', live(() => { if (!STREAMS.dead) setStatus('En pausa'); setBtn(); stopMeta(); try { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'; } catch {} syncNativeMedia(false); }));
   a.addEventListener('waiting', live(() => {
     setStatus('Cargando…');
     clearTimeout(STREAMS.waitT); const tok = playToken;
@@ -3261,7 +3262,7 @@ async function nextCandidate(st, reason = '') {
     if (fresh.length) { const from = STREAMS.cands.length; STREAMS.cands.push(...fresh); startCandidate(st, from, tok); return; }
   }
   if (!navigator.onLine) return waitForNet();
-  giveUp(reason || 'No se pudo reproducir (stream caído, CORS o http en página https)' + (proxyOn() ? '' : ' · puedes configurar un proxy CORS en Opciones'));
+  giveUp(reason || 'No se pudo reproducir (stream caído, CORS o http en página https)' + (proxyOn() || isNativeApp() ? '' : ' · puedes configurar un proxy CORS en Opciones'));
 }
 /* Último recurso antes de pasar a la siguiente dirección: llegar al stream real (redirecciones, listas, páginas), variantes del servidor y proxy */
 async function recoverStream(st, tok, att, cur) {
@@ -3361,7 +3362,8 @@ function updatePlayerUI() {
   const st = S.current; if (!st) return;
   $('#pName').textContent = st.n; $('#pSub').textContent = S.nowSong ? '🎵 ' + S.nowSong : '🎙️ ' + (curProg() || [st.c, countryDisplayName(st.cc || st.p)].filter(Boolean).join(' · ') || 'Radio Browser');
   const c = coverInner(st); const pc = $('#pCover'); pc.style.setProperty('--h', c.h); pc.innerHTML = c.html; pc.querySelectorAll('img.lg').forEach(hydrateImg);
-  if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: S.nowTitle || S.nowSong || curProg() || st.n, artist: S.nowSong ? (S.nowArtist || st.n) : (curProg() ? st.n : [st.c, st.p].filter(Boolean).join(' · ')), album: 'Mi Radio FM', artwork: S.nowSong && S.nowArt ? [{ src: qualityImageUrl(S.nowArt, 'art'), sizes: isDataSaver() ? '100x100' : '600x600' }] : [] });
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: S.nowTitle || S.nowSong || curProg() || st.n, artist: S.nowSong ? [S.nowArtist, st.n].filter(Boolean).join(' · ') : (curProg() ? st.n : [st.c, st.p].filter(Boolean).join(' · ')), album: st.n, artwork: S.nowSong && S.nowArt ? [{ src: new URL(qualityImageUrl(S.nowArt, 'art'), location.href).href, sizes: isDataSaver() ? '100x100' : '600x600' }] : [] });
+  syncNativeMedia();
   updateFavBtn(); syncPlayer(); nowLine(); renderNp();
 }
 function step(d) {
@@ -3400,6 +3402,22 @@ function bindRadioMediaSession() {
   set('enterpictureinpicture', null);
 }
 bindRadioMediaSession();
+function syncNativeMedia(playing = wantsOn()) {
+  try {
+    const b = window.AndroidRadio; if (!b || !b.updateMedia) return;
+    const st = S.current;
+    if (!st) { b.updateMedia('', '', '', '', false); return; }
+    const title = S.nowTitle || S.nowSong || curProg() || st.n;
+    const artist = S.nowSong ? [S.nowArtist, st.n].filter(Boolean).join(' · ') : (curProg() ? st.n : [st.c, st.p].filter(Boolean).join(' · '));
+    const art = S.nowArt ? new URL(qualityImageUrl(S.nowArt, 'art'), location.href).href : '';
+    b.updateMedia(title, artist, st.n, art, !!playing);
+  } catch {}
+}
+window.__miRadioMediaAction = action => {
+  if (action === 'play') resumePlay();
+  else if (action === 'toggle') togglePlay();
+  else if (action === 'pause' || action === 'stop') userPause();
+};
 
 /* ---------- Temporizador de apagado: solo radio ---------- */
 let sleepTicker = 0, sleepTotal = 0;
@@ -3486,6 +3504,7 @@ function resetPlayer() {
   $('#pName').textContent = 'Selecciona una emisora'; $('#pSub').textContent = '🎙️ Radio Browser';
   const pc = $('#pCover'); pc.style.removeProperty('--h'); pc.textContent = '📻';
   if ('mediaSession' in navigator) { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; }
+  syncNativeMedia(false);
   syncPlayer(); setStatus('En espera'); setBtn(); updateFavBtn(); renderNp();
 }
 function radioStop() {

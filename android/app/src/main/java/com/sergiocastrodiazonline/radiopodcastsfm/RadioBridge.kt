@@ -138,7 +138,7 @@ class RadioBridge(private val act: MainActivity) {
         main.post {
             try {
                 val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("Mi Radio FM", value))
+                cm.setPrimaryClip(ClipData.newPlainText("RADIOPODCASTSFM", value))
             } catch (e: Exception) { }
         }
     }
@@ -153,6 +153,11 @@ class RadioBridge(private val act: MainActivity) {
 
     @JavascriptInterface
     fun openExternal(url: String?) { main.post { act.openExternal(url ?: "") } }
+
+    @JavascriptInterface
+    fun updateMedia(title: String?, artist: String?, station: String?, artUrl: String?, playing: Boolean) {
+        main.post { act.updateMedia(title, artist, station, artUrl, playing) }
+    }
 
     @JavascriptInterface
     fun appVersion(): String = try {
