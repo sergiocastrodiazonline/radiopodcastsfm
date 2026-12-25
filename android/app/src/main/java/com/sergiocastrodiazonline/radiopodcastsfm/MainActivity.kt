@@ -10,6 +10,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.ViewGroup
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
@@ -47,6 +49,11 @@ class MainActivity : ComponentActivity() {
     private val geoWaiting = mutableListOf<Pair<String, GeolocationPermissions.Callback>>()
     private var notifier: MediaNotifier? = null
     private var askedNotif = false
+    private var pageReady = false
+    private var pendingStation: String? = null
+    private var pendingUpdateVersion: String? = null
+    private var pendingUpdateUrl: String? = null
+    private val pendingSleepKinds = mutableListOf<String>()
 
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) notifier?.refresh()
@@ -82,6 +89,7 @@ class MainActivity : ComponentActivity() {
     private fun createWeb() {
         val view = WebView(this)
         web = view
+        pageReady = false
         view.setBackgroundColor(ContextCompat.getColor(this, R.color.bg))
         setContentView(view)
 
@@ -104,8 +112,8 @@ class MainActivity : ComponentActivity() {
             cacheMode = WebSettings.LOAD_DEFAULT
             useWideViewPort = true
             loadWithOverviewMode = true
-            setSupportZoom(false)
-            builtInZoomControls = false
+            setSupportZoom(true)
+            builtInZoomControls = true
             displayZoomControls = false
             userAgentString = "$userAgentString RADIOPODCASTSFMApp/1.0"
         }
@@ -133,7 +141,8 @@ class MainActivity : ComponentActivity() {
                     openExternal(u.toString())
                     return true
                 }
-                if (scheme == "about" || scheme == "blob" || scheme == "data" || scheme == "javascript") return false
+                if (scheme == "javascript") return true
+                if (scheme == "about" || scheme == "blob" || scheme == "data") return false
                 openExternal(u.toString())
                 return true
             }
@@ -141,6 +150,9 @@ class MainActivity : ComponentActivity() {
             override fun onPageFinished(v: WebView, url: String?) {
                 super.onPageFinished(v, url)
                 injectShim(v)
+                pageReady = true
+                runJs("window.__miRadioResume&&window.__miRadioResume()")
+                flushNativePending()
             }
         }
 
@@ -218,10 +230,40 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) { }
     }
 
+    private fun runJs(code: String) {
+        if (webDead || !pageReady) return
+        try { web.evaluateJavascript(code, null) } catch (_: Exception) {}
+    }
+
+    private fun flushNativePending() {
+        if (webDead || !pageReady) return
+        val station = pendingStation
+        if (!station.isNullOrBlank()) {
+            pendingStation = null
+            runJs("window.__miRadioPlayStation&&window.__miRadioPlayStation(${JSONObject.quote(station)})")
+        }
+        if (pendingSleepKinds.isNotEmpty()) {
+            val kinds = pendingSleepKinds.toList()
+            pendingSleepKinds.clear()
+            for (kind in kinds) runJs("window.__miRadioSleepExpired&&window.__miRadioSleepExpired(${JSONObject.quote(kind)})")
+        }
+        val version = pendingUpdateVersion
+        val updateUrl = pendingUpdateUrl
+        if (!version.isNullOrBlank() && !updateUrl.isNullOrBlank()) {
+            pendingUpdateVersion = null
+            pendingUpdateUrl = null
+            runJs("window.__miRadioUpdateAvailable&&window.__miRadioUpdateAvailable(${JSONObject.quote(version)},${JSONObject.quote(updateUrl)})")
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        instance = this
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
+        pendingStation = intent?.getStringExtra(EXTRA_STATION_ID)?.takeIf { it.isNotBlank() }
+        intent?.removeExtra(EXTRA_STATION_ID)
         createWeb()
+        try { SleepAlarm.rescheduleAll(applicationContext) } catch (_: Exception) {}
         try {
             ContextCompat.registerReceiver(
                 this, mediaActionReceiver, IntentFilter(MediaNotifier.ACTION_TOGGLE), ContextCompat.RECEIVER_NOT_EXPORTED
@@ -248,6 +290,13 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val autoId = intent.getStringExtra(EXTRA_STATION_ID)?.takeIf { it.isNotBlank() }
+        intent.removeExtra(EXTRA_STATION_ID)
+        autoId?.let { id ->
+            if (webDead) { pendingStation = id; createWeb(); web.loadUrl(SITE_URL) }
+            else if (!pageReady) pendingStation = id
+            else runJs("window.__miRadioPlayStation&&window.__miRadioPlayStation(${JSONObject.quote(id)})")
+        }
         val data = intent.data ?: return
         if (!webDead && isAppUrl(data)) web.loadUrl(data.toString())
     }
@@ -263,6 +312,12 @@ class MainActivity : ComponentActivity() {
         if (webDead) { createWeb(); web.loadUrl(SITE_URL) }
     }
 
+    override fun onResume() {
+        super.onResume()
+        runJs("window.__miRadioResume&&window.__miRadioResume()")
+        flushNativePending()
+    }
+
     override fun onStop() {
         visible = false
         super.onStop()
@@ -270,8 +325,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         try { unregisterReceiver(mediaActionReceiver) } catch (_: Exception) {}
-        notifier?.release()
-        if (!webDead) web.destroy()
+        if (instance === this) instance = null
+        if (!isChangingConfigurations) {
+            try {
+                MediaPlaybackService.stop(this)
+                MediaNotifier.shared(this).clear()
+            } catch (_: Exception) {}
+        }
+        notifier = null
+        if (!webDead) { webDead = true; web.destroy() }
         super.onDestroy()
     }
 
@@ -283,7 +345,10 @@ class MainActivity : ComponentActivity() {
 
     fun updateMedia(title: String?, artist: String?, station: String?, artUrl: String?, playing: Boolean) {
         if (playing) askNotifPermission()
-        val n = notifier ?: MediaNotifier(this).also { notifier = it }
+        val n = MediaNotifier.shared(this).also { notifier = it }
+        val hasMedia = !title.isNullOrBlank() || !artist.isNullOrBlank() || !station.isNullOrBlank()
+        if (hasMedia) MediaPlaybackService.start(this)
+        else MediaPlaybackService.stop(this)
         n.update(title, artist, station, artUrl, playing)
     }
 
@@ -305,6 +370,51 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    fun sleepExpired(kind: String) {
+        runOnUiThread {
+            if (webDead) { stopMediaServiceIfIdle(); return@runOnUiThread }
+            if (!pageReady) { pendingSleepKinds.add(kind); return@runOnUiThread }
+            runJs("window.__miRadioSleepExpired&&window.__miRadioSleepExpired(${JSONObject.quote(kind)})")
+            Handler(Looper.getMainLooper()).postDelayed({ stopMediaServiceIfIdle() }, 1800)
+        }
+    }
+
+    private fun stopMediaServiceIfIdle() {
+        try {
+            val radio = SleepAlarm.deadline(applicationContext, "radio") > 0
+            val pod = SleepAlarm.deadline(applicationContext, "pod") > 0
+            if (!radio && !pod) MediaPlaybackService.stop(applicationContext)
+        } catch (_: Exception) {}
+    }
+
+    fun playStationFromAuto(stationId: String?) {
+        val id = stationId?.trim().orEmpty()
+        if (id.isEmpty()) return
+        runOnUiThread {
+            if (webDead) {
+                pendingStation = id
+                try { createWeb(); web.loadUrl(SITE_URL) } catch (_: Exception) {}
+            } else if (!pageReady) {
+                pendingStation = id
+            } else {
+                runJs("window.__miRadioPlayStation&&window.__miRadioPlayStation(${JSONObject.quote(id)})")
+            }
+        }
+    }
+
+    fun updateAvailable(version: String, url: String) {
+        if (version.isBlank() || !url.startsWith("https://github.com/")) return
+        val prefs = getSharedPreferences("app_updates", MODE_PRIVATE)
+        if (prefs.getString("notified", "") != version) {
+            prefs.edit().putString("notified", version).apply()
+            UpdateNotifier.notify(applicationContext, version, url)
+        }
+        runOnUiThread {
+            if (pageReady) runJs("window.__miRadioUpdateAvailable&&window.__miRadioUpdateAvailable(${JSONObject.quote(version)},${JSONObject.quote(url)})")
+            else { pendingUpdateVersion = version; pendingUpdateUrl = url }
+        }
+    }
+
     fun openExternal(url: String) {
         if (url.isBlank()) return
         val u = Uri.parse(url)
@@ -314,9 +424,23 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        const val EXTRA_STATION_ID = "play_station_id"
         val SITE_URL: String = BuildConfig.SITE_URL
         val SITE_HOST: String = Uri.parse(SITE_URL).host ?: ""
         val SITE_PATH: String = (Uri.parse(SITE_URL).path ?: "/").trimEnd('/').ifEmpty { "/" }
+
+        @Volatile var instance: MainActivity? = null
+
+        fun launchStation(context: Context, stationId: String) {
+            if (stationId.isBlank()) return
+            try {
+                val intent = Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra(EXTRA_STATION_ID, stationId)
+                }
+                context.startActivity(intent)
+            } catch (_: Exception) {}
+        }
 
         fun isAppUrl(u: Uri): Boolean {
             if (!u.host.equals(SITE_HOST, ignoreCase = true)) return false

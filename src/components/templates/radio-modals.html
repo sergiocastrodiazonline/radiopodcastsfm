@@ -5,8 +5,8 @@
 <div class="modal-bg" id="mPlaylist"><div class="modal" id="mPlaylistBody"></div></div>
 
 <!-- Modal: ecualizador -->
-<div class="modal-bg" id="mEq"><div class="modal">
-  <div class="flex items-center"><h3 class="font-bold text-lg flex-1">🎚️ Ecualizador</h3><button class="btn" data-close>✕</button></div>
+<div class="modal-bg" id="mEq"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="eqTitle">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1" id="eqTitle">🎚️ Ecualizador</h3><button type="button" class="btn" data-close aria-label="Cerrar">✕</button></div>
   <label class="row" style="cursor:pointer"><input type="checkbox" id="eqOn"> Activar ecualizador</label>
   <label class="row" style="cursor:pointer"><input type="checkbox" id="eqBypass" disabled> Bypass (omitir filtros)</label>
   <div id="eqState" class="text-xs text-cyan-300 mt-2"></div>
@@ -17,8 +17,8 @@
 </div></div>
 
 <!-- Modal: enviar a… -->
-<div class="modal-bg" id="mCast"><div class="modal">
-  <div class="flex items-center"><h3 class="font-bold text-lg flex-1">📡 Enviar a…</h3><button class="btn" data-close>✕</button></div>
+<div class="modal-bg" id="mCast"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="castTitle">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1" id="castTitle">📡 Enviar a…</h3><button type="button" class="btn" data-close aria-label="Cerrar">✕</button></div>
   <button class="row" id="cTv">📺 Chromecast / AirPlay</button>
   <button class="row" id="cOut">🔊 Altavoz o salida de audio (Bluetooth, USB…)</button>
   <div id="castOut"></div>
@@ -28,21 +28,21 @@
 </div></div>
 
 <!-- Modal: ahora en antena (favoritas) -->
-<div class="modal-bg" id="mOnAir"><div class="modal">
-  <div class="flex items-center"><h3 class="font-bold text-lg flex-1">📡 Ahora en antena</h3><button class="btn" data-close>✕</button></div>
+<div class="modal-bg" id="mOnAir"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="onAirTitle">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1" id="onAirTitle">📡 Ahora en antena</h3><button type="button" class="btn" data-close aria-label="Cerrar">✕</button></div>
   <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-1">Lo que suena ahora en tus favoritas. Toca una para escucharla. Se actualiza cada 30 s.</p>
   <div id="onairList" class="mt-2"></div>
 </div></div>
 
 <!-- Modal: letra -->
-<div class="modal-bg" id="mLyr"><div class="modal" style="max-width:560px">
-  <div class="flex items-start gap-2"><div class="flex-1 min-w-0"><h3 class="font-bold text-lg break-words" id="lyrTitle">Letra</h3><div class="text-sm text-slate-400 break-words" id="lyrArtist"></div></div><button class="btn" data-close>✕</button></div>
+<div class="modal-bg" id="mLyr"><div class="modal" style="max-width:560px" role="dialog" aria-modal="true" aria-labelledby="lyrTitle">
+  <div class="flex items-start gap-2"><div class="flex-1 min-w-0"><h3 class="font-bold text-lg break-words" id="lyrTitle">Letra</h3><div class="text-sm text-slate-400 break-words" id="lyrArtist"></div></div><button type="button" class="btn" data-close aria-label="Cerrar">✕</button></div>
   <div id="lyrBody"></div>
 </div></div>
 
 <!-- Modal: pasar a otro dispositivo / copias -->
-<div class="modal-bg tvm" id="mXfer"><div class="modal">
-  <div class="flex items-center"><h3 class="font-bold text-lg flex-1">📲 Pasar a otro dispositivo</h3><button class="btn" data-close>✕</button></div>
+<div class="modal-bg tvm" id="mXfer"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="xferTitle">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1" id="xferTitle">📲 Pasar a otro dispositivo</h3><button type="button" class="btn" data-close aria-label="Cerrar">✕</button></div>
   <button class="row" id="xPass" style="align-items:flex-start"><span>📲</span><span><b>Pasar a otro dispositivo</b><br><span class="text-xs text-slate-400">Genera un QR y un enlace con tus datos de Radio y Podcasts: favoritas, emisoras añadidas, ecualizador, favoritos e historial de Podcasts. Ábrelo en el otro dispositivo y se combinará con lo que ya tenga. Sin cuentas ni servidores: los datos van dentro del enlace.</span></span></button>
   <div id="xOut"></div>
   <button class="row" id="xSave" style="align-items:flex-start"><span>📤</span><span><b>Exportar</b><br><span class="text-xs text-slate-400">Emisoras en CSV, XML, JSON, M3U, M3U8, PLS, TXT, XSPF, TTL o Parquet.</span></span></button>
@@ -58,14 +58,14 @@
 <!-- Modal: añadir emisora -->
 <input type="file" id="fileParquet" accept=".csv,.xml,.json,.m3u,.m3u8,.pls,.txt,.xspf,.ttl,application/json,text/csv,text/xml,application/xml,audio/x-mpegurl,application/vnd.apple.mpegurl,audio/x-scpls,application/xspf+xml,text/turtle,text/plain" multiple class="hidden" aria-label="Archivos de listas o URL de streams">
 <input type="file" id="fileDir" webkitdirectory multiple class="hidden" aria-label="Directorio de listas de streams">
-<div class="modal-bg" id="mAdd"><div class="modal">
-  <div class="flex items-center"><h3 class="font-bold text-lg flex-1">➕ Añadir emisora</h3><button class="btn" data-close>✕</button></div>
-  <label class="lbl">Nombre *</label><input id="aName" class="inp">
-  <label class="lbl">URL del stream (MP3, AAC, M3U8, PLS) *</label><input id="aStream" class="inp" placeholder="https://…">
-  <label class="lbl">Direcciones de reserva (opcional, una por línea; se prueban si la principal falla)</label><textarea id="aAlt" class="inp" rows="2" placeholder="https://…"></textarea>
-  <label class="lbl">Género *</label>
+<div class="modal-bg" id="mAdd"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+  <div class="flex items-center"><h3 class="font-bold text-lg flex-1" id="addTitle">➕ Añadir emisora</h3><button type="button" class="btn" data-close aria-label="Cerrar">✕</button></div>
+  <label class="lbl" for="aName">Nombre *</label><input id="aName" class="inp" autocomplete="off">
+  <label class="lbl" for="aStream">URL del stream (MP3, AAC, M3U8, PLS) *</label><input id="aStream" class="inp" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…">
+  <label class="lbl" for="aAlt">Direcciones de reserva (opcional, una por línea; se prueban si la principal falla)</label><textarea id="aAlt" class="inp" rows="2" placeholder="https://…"></textarea>
+  <label class="lbl" for="aGenre">Género *</label>
   <select id="aGenre" class="inp"><option value="musica">🎵 Música</option><option value="general">📰 Generalista / Noticias</option><option value="regional">📍 Regional</option></select>
-  <label class="lbl">Web de la emisora (se usa para el logo)</label><input id="aWeb" class="inp" placeholder="https://…">
+  <label class="lbl" for="aWeb">Web de la emisora (se usa para el logo)</label><input id="aWeb" class="inp" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…">
   <section class="mt-4 pt-3" style="border-top:1px solid var(--line)" aria-labelledby="aImportTitle">
     <h4 class="font-bold text-sm" id="aImportTitle">📂 Añadir listas de emisoras</h4>
     <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-1">Selecciona archivos con URL de streams o un directorio completo. Formatos: TXT, M3U, M3U8, PLS, CSV, XML, JSON, XSPF y TTL. Las listas se guardan en la caché local del navegador.</p>
@@ -149,6 +149,33 @@
   <button type="button" class="row hidden" id="sleepCancel">🚫 Cancelar el temporizador</button>
   <p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-2">La cuenta atrás se conserva si cambias de emisora o recargas la página.</p>
 </div></div>
+
+<!-- Modal: temporizador de apagado para podcasts (fuera de #podcasts para quedar por encima del reproductor) -->
+<div class="modal-bg" id="mPodSleep" role="presentation">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="podSleepTitle">
+    <div class="flex items-center">
+      <h3 class="font-bold text-lg flex-1" id="podSleepTitle">🌙 Temporizador de apagado</h3>
+      <button type="button" class="btn" data-close aria-label="Cerrar">✕</button>
+    </div>
+    <p class="text-xs text-slate-400 mt-1">El volumen bajará gradualmente hasta detener el podcast.</p>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4" role="group" aria-label="Minutos hasta el apagado">
+      <button type="button" class="btn primary sleepChoice" data-pod-sleep="15">15 min</button>
+      <button type="button" class="btn primary sleepChoice" data-pod-sleep="30">30 min</button>
+      <button type="button" class="btn primary sleepChoice" data-pod-sleep="45">45 min</button>
+      <button type="button" class="btn primary sleepChoice" data-pod-sleep="60">60 min</button>
+    </div>
+    <form id="podSleepCustomForm" class="sleepCustom" novalidate>
+      <label class="lbl" for="podSleepCustomMinutes">O elige otros minutos</label>
+      <div class="sleepCustomRow">
+        <input id="podSleepCustomMinutes" class="inp" type="number" min="1" max="1440" step="1" inputmode="numeric" autocomplete="off" placeholder="Ej. 90" aria-describedby="podSleepCustomHint" required>
+        <button type="submit" class="btn primary" id="podSleepCustomStart">Iniciar</button>
+      </div>
+      <p id="podSleepCustomHint" class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-1">Escribe un número entero entre 1 y 1440 minutos (24 horas).</p>
+    </form>
+    <p id="podSleepStatus" class="text-sm mt-4" aria-live="polite">Elige cuánto tiempo quieres que siga sonando.</p>
+    <button type="button" class="row hidden" id="podSleepCancel">🚫 Cancelar el temporizador</button>
+  </div>
+</div>
 
 <!-- Modal: copia opcional antes de borrar datos persistentes -->
 <div class="modal-bg tvm" id="mDeleteData"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="deleteDataTitle" aria-describedby="deleteDataText">
@@ -288,5 +315,5 @@
       </div>
     </section>
   </div>
-  <p class="gearFoot">Radio, Podcasts y preferencias en un solo lugar. Los cambios se guardan en este dispositivo.</p>
+  <p class="gearFoot">Radio, Podcasts y preferencias en un solo lugar. Los cambios se guardan en este dispositivo. <span id="gearVersion" class="gearVersion" aria-live="polite"></span> <a id="gearUpdate" class="btn primary gearUpdate hidden" target="_blank" rel="noopener noreferrer">Descargar nueva versión</a></p>
 </div></div>

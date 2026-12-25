@@ -3,7 +3,7 @@
    transmisiones en directo ni los Parquet de datos.
    Funciona igual en la raíz (/) que en un subdirectorio (p. ej. /radiopodcastsfm/). */
 
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE_PREFIX = 'miradio-';
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${VERSION}`;
 const STATIC_CACHE = `${CACHE_PREFIX}static-${VERSION}`;
@@ -28,14 +28,14 @@ const PRECACHE = [
 
 const OFFLINE_HTML = `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mi Radio FM · Sin conexión</title>
+<title>Radio Podcasts FM · Sin conexión</title>
 <style>
 html,body{height:100%;margin:0}body{display:grid;place-items:center;background:#070b14;color:#eef2ff;font:16px/1.5 system-ui,-apple-system,sans-serif;padding:24px;text-align:center}
 .box{max-width:420px}.logo{width:72px;height:72px;margin:0 auto 18px;border-radius:18px;background:#111a2e;display:grid;place-items:center;font-size:34px}
 h1{font-size:1.25rem;margin:0 0 8px}p{margin:0;color:#9aa8c7}small{display:block;margin-top:10px;color:#7382a3}
 </style></head>
 <body><div class="box"><div class="logo" aria-hidden="true">📻</div>
-<h1>Mi Radio FM</h1>
+<h1>Radio Podcasts FM</h1>
 <p>No hay conexión. Se mostrará la última versión guardada en cuanto esté disponible.</p>
 <small>Offline · The app will load the saved version as soon as the connection returns.</small>
 </div></body></html>`;

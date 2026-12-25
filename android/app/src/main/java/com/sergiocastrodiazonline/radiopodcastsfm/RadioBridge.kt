@@ -133,14 +133,15 @@ class RadioBridge(private val act: MainActivity) {
     }
 
     @JavascriptInterface
-    fun copy(text: String?) {
-        val value = text ?: return
+    fun copy(text: String?): Boolean {
+        val value = text ?: return false
         main.post {
             try {
                 val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("RADIOPODCASTSFM", value))
             } catch (e: Exception) { }
         }
+        return true
     }
 
     @JavascriptInterface
@@ -157,6 +158,27 @@ class RadioBridge(private val act: MainActivity) {
     @JavascriptInterface
     fun updateMedia(title: String?, artist: String?, station: String?, artUrl: String?, playing: Boolean) {
         main.post { act.updateMedia(title, artist, station, artUrl, playing) }
+    }
+
+    @JavascriptInterface
+    fun setStations(json: String?) {
+        main.post { StationStore.update(act.applicationContext, json) }
+    }
+
+    @JavascriptInterface
+    fun scheduleSleep(untilMs: Long, kind: String?) {
+        if (untilMs <= 0L) return
+        main.post { SleepAlarm.schedule(act.applicationContext, untilMs, kind) }
+    }
+
+    @JavascriptInterface
+    fun cancelSleep(kind: String?) {
+        main.post { SleepAlarm.cancel(act.applicationContext, kind) }
+    }
+
+    @JavascriptInterface
+    fun checkUpdate() {
+        main.post { UpdateChecker.check(act) }
     }
 
     @JavascriptInterface

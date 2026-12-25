@@ -112,9 +112,157 @@ export function installPodcasts(deps = {}) {
   }
   audio.volume = P.volume / 100;
   audio.muted = P.muted;
+  const LONG_AUDIO = 900;
+  const POS_KEY = 'pod:pos';
+  const LAST_KEY = 'pod:last';
+  let activeSourceId = null, activeResumeTime = 0, lastProgressAt = 0;
+
+  /* ---------- Progreso de audios largos y última reproducción ---------- */
+  function itemKey(item) {
+    if (!item || item.id == null) return '';
+    return item.podcastId ? `e:${item.podcastId}:${item.id}` : `p:${item.id}`;
+  }
+  function readPositions() {
+    const value = LS.get(POS_KEY, {});
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  }
+  function savedPosition(item, duration = 0) {
+    const key = itemKey(item);
+    if (!key) return 0;
+    const entry = readPositions()[key];
+    if (!entry || !Number.isFinite(Number(entry.t))) return 0;
+    const total = Number(duration) > 0 ? Number(duration) : Number(entry.d) || 0;
+    if (!(total > LONG_AUDIO)) return 0;
+    const time = Number(entry.t);
+    if (!(time > 0) || time >= total - 3) return 0;
+    return time;
+  }
+  function saveProgress(force = false) {
+    if (!P.current || !audio) return;
+    const item = P.current;
+    if (activeSourceId !== item.id) return;
+    const now = Date.now();
+    if (!force && now - lastProgressAt < 4000) return;
+    lastProgressAt = now;
+    const duration = currentDuration();
+    if (!(duration > 0)) return;
+    const positions = readPositions();
+    const key = itemKey(item);
+    if (!key) return;
+    const time = Math.max(0, Number(audio.currentTime) || 0);
+    if (activeResumeTime > 0 && time < activeResumeTime - 1.5) return;
+    if (duration > LONG_AUDIO && time >= 5 && time < duration - 3) {
+      positions[key] = { t: Math.round(time), d: Math.round(duration), updated: now };
+    } else if (positions[key]) {
+      delete positions[key];
+    } else return;
+    const keys = Object.keys(positions);
+    if (keys.length > 200) {
+      keys.sort((a, b) => (Number(positions[a]?.updated) || 0) - (Number(positions[b]?.updated) || 0));
+      keys.slice(0, keys.length - 200).forEach(k => delete positions[k]);
+    }
+    LS.set(POS_KEY, positions);
+  }
+  function clearPosition(item) {
+    const key = itemKey(item);
+    if (!key) return;
+    const positions = readPositions();
+    if (!positions[key]) return;
+    delete positions[key];
+    LS.set(POS_KEY, positions);
+  }
+  function snapshotItem(item) {
+    if (!item || typeof item !== 'object' || item.id == null || !cleanUrl(item.audio)) return null;
+    const podcast = item.podcastItem && typeof item.podcastItem === 'object' ? {
+      id: item.podcastItem.id, title: item.podcastItem.title, image: item.podcastItem.image,
+      author: item.podcastItem.author, link: item.podcastItem.link, feed: item.podcastItem.feed,
+    } : null;
+    const copy = { ...item };
+    delete copy.raw;
+    delete copy.episodesList;
+    if (podcast) copy.podcastItem = podcast;
+    return copy;
+  }
+  function readLastSession() {
+    const raw = LS.get(LAST_KEY, null);
+    if (!raw || typeof raw !== 'object' || raw.closed) return null;
+    const item = snapshotItem(raw.item);
+    if (!item) return null;
+    const queue = Array.isArray(raw.queue) ? raw.queue.map(snapshotItem).filter(Boolean).slice(0, 100) : [];
+    if (!queue.some(row => row.id === item.id)) queue.unshift(item);
+    return {
+      item, queue, playing: raw.playing === true, playerOpen: raw.playerOpen !== false,
+      t: Math.max(0, Number(raw.t) || 0), updated: Number(raw.updated) || 0,
+    };
+  }
+  function persistCurrentState(force = false) {
+    if (!P.current) return;
+    const now = Date.now();
+    if (!force && now - lastProgressAt < 4000) return;
+    lastProgressAt = now;
+    saveProgress(true);
+    const item = snapshotItem(P.current);
+    if (!item) return;
+    const queue = P.queue.map(snapshotItem).filter(Boolean).slice(0, 100);
+    if (!queue.some(row => row.id === item.id)) queue.unshift(item);
+    let time = activeSourceId === item.id ? Math.max(0, Number(audio?.currentTime) || 0) : savedPosition(item);
+    if (activeSourceId === item.id && activeResumeTime > 0 && time < activeResumeTime - 1.5) time = activeResumeTime;
+    const duration = activeSourceId === item.id ? currentDuration() : Number(item.duration) || 0;
+    LS.set(LAST_KEY, {
+      item, queue, playing: isPlayingNow(), playerOpen: !!P.playerOpen,
+      t: Math.round(time), d: Math.round(duration || 0), updated: now,
+    });
+  }
+  function clearLastSession() {
+    LS.set(LAST_KEY, null);
+  }
+  function restoreLastSession(last) {
+    if (!P.open || !last?.item || P.current) return false;
+    P.current = null; P.playerOpen = false;
+    playItem(last.item, { queue: last.queue, autoplay: last.playing, startAt: last.t, restoring: true });
+    return !!P.current;
+  }
+  function resumeLastSession() {
+    const last = readLastSession();
+    if (!last || !last.playing) return false;
+    if (P.open) return restoreLastSession(last);
+    open().then(() => { if (P.open && !P.current) restoreLastSession(last); }).catch(() => {});
+    return true;
+  }
+  window.__miRadioPodcastResume = () => {
+    if (P.open && P.current) {
+      if (POD_SLEEP.active) startPodcastSleepTicker();
+      return;
+    }
+    resumeLastSession();
+  };
 
   /* Temporizador de apagado propio de Podcasts */
   let podSleepTotal = 0, podSleepTicker = 0, podSleepFactor = 1, podSleepActive = false;
+  function nativePodcastSleep(until) {
+    try {
+      const bridge = window.AndroidRadio;
+      if (!bridge) return;
+      if (until > 0 && typeof bridge.scheduleSleep === 'function') bridge.scheduleSleep(Number(until), 'pod');
+      else if (until <= 0 && typeof bridge.cancelSleep === 'function') bridge.cancelSleep('pod');
+    } catch {}
+  }
+  function expirePodcastSleep({ showToast = true } = {}) {
+    const wasActive = !!(podSleepActive || POD_SLEEP.active || (Number(LS.get('podSleepUntil', 0)) || 0) > 0);
+    try { POD_SLEEP.cancel(); } catch {}
+    LS.set('podSleepUntil', 0); LS.set('podSleepTotal', 0); podSleepTotal = 0;
+    nativePodcastSleep(0);
+    clearInterval(podSleepTicker); podSleepTicker = 0;
+    podSleepFactor = 0; applyPodcastVolume();
+    try { audio.pause(); } catch {}
+    P.playing = false; P.loadingAudio = false;
+    podSleepFactor = 1; applyPodcastVolume();
+    podSleepActive = false;
+    if (P.current) persistCurrentState(true);
+    markPlaying(); syncPlayerUI();
+    if (wasActive && showToast) deps.toast?.('🌙 Temporizador: podcast pausado', 5000);
+    return true;
+  }
   function applyPodcastVolume() {
     if (audio) audio.volume = clamp((P.volume / 100) * podSleepFactor, 0, 1);
   }
@@ -135,17 +283,7 @@ export function installPodcasts(deps = {}) {
     applyPodcastVolume();
   }
   const POD_SLEEP = createSleepTimer({
-    onExpire: () => {
-      LS.set('podSleepUntil', 0); LS.set('podSleepTotal', 0); podSleepTotal = 0;
-      clearInterval(podSleepTicker); podSleepTicker = 0;
-      podSleepFactor = 0; applyPodcastVolume();
-      try { audio.pause(); } catch {}
-      P.playing = false; P.loadingAudio = false;
-      podSleepFactor = 1; applyPodcastVolume();
-      podSleepActive = false;
-      markPlaying(); syncPlayerUI();
-      deps.toast?.('🌙 Temporizador: podcast pausado', 5000);
-    },
+    onExpire: () => expirePodcastSleep({ showToast: true }),
     onChange: ({ remaining }) => {
       const active = remaining > 0;
       const seconds = Math.ceil(remaining / 1000);
@@ -170,6 +308,7 @@ export function installPodcasts(deps = {}) {
       if (custom) POD_SLEEP.startCustom(minutes); else POD_SLEEP.start(minutes);
       podSleepTotal = Math.max(1, POD_SLEEP.deadline - Date.now());
       LS.set('podSleepUntil', POD_SLEEP.deadline); LS.set('podSleepTotal', podSleepTotal);
+      nativePodcastSleep(POD_SLEEP.deadline);
       applyPodcastSleepFade(POD_SLEEP.remaining()); startPodcastSleepTicker();
       syncPlayerUI();
       deps.closeModals?.();
@@ -182,6 +321,7 @@ export function installPodcasts(deps = {}) {
   function cancelPodcastSleep({ silent = false } = {}) {
     POD_SLEEP.cancel();
     LS.set('podSleepUntil', 0); LS.set('podSleepTotal', 0);
+    nativePodcastSleep(0);
     podSleepTotal = 0; podSleepActive = false;
     stopPodcastSleepFade(true);
     syncPlayerUI();
@@ -194,14 +334,19 @@ export function installPodcasts(deps = {}) {
       podSleepTotal = Math.max(1, Number(LS.get('podSleepTotal', 0)) || (savedUntil - Date.now()));
       if (POD_SLEEP.restore(savedUntil) > 0) {
         podSleepActive = true;
+        nativePodcastSleep(savedUntil);
         applyPodcastSleepFade(POD_SLEEP.remaining());
         startPodcastSleepTicker();
       } else {
         LS.set('podSleepUntil', 0); LS.set('podSleepTotal', 0);
+        nativePodcastSleep(0);
+        const last = readLastSession();
+        if (last && last.playing) LS.set(LAST_KEY, { ...last, playing: false, updated: Date.now() });
         podSleepTotal = 0; podSleepActive = false;
       }
     }
   }
+  window.__miRadioPodcastSleepExpired = () => expirePodcastSleep({ showToast: true });
 
   /* ---------- Datos y caché (DuckDB-Wasm + Parquet + OPFS) ---------- */
   function memSet(key, data) {
@@ -1348,14 +1493,18 @@ export function installPodcasts(deps = {}) {
     if (gearExplicit) gearExplicit.checked = P.hideExplicit;
     showListMode(); updateChrome(); renderLoading(); updateStatus('');
     const body = $('#podBody'); if (body) body.scrollTop = 0;
+    const restoreCandidate = readLastSession();
+    if (restoreCandidate && !P.current) restoreLastSession(restoreCandidate);
     await bootstrap();
   }
   function close() {
     if (!P.open) return;
-    stopAudio();
+    saveProgress(true);
     cancelPodcastSleep({ silent: true });
+    stopAudio();
+    P.current = null; P.queue = []; clearLastSession(); P.playerOpen = false;
     cancelSearch();
-    P.open = false; P.current = null; P.queue = []; P.playing = false; P.loadingAudio = false; P.rendered = 0; P.playerOpen = false;
+    P.open = false; P.playing = false; P.loadingAudio = false; P.rendered = 0;
     P.partitionToken++;
     P.bootGen++;
     P.bootPromise = null;
@@ -1763,10 +1912,12 @@ export function installPodcasts(deps = {}) {
 
   /* ---------- Reproductor ---------- */
   function syncPodcastMedia() {
-    if (!('mediaSession' in navigator)) return;
     const item = P.current;
     if (!item) {
-      try { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; } catch {}
+      try { if (window.AndroidRadio?.updateMedia) window.AndroidRadio.updateMedia('', '', '', '', false); } catch {}
+      if ('mediaSession' in navigator) {
+        try { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; } catch {}
+      }
       return;
     }
     const isEpisode = !!item.podcastId;
@@ -1774,13 +1925,29 @@ export function installPodcasts(deps = {}) {
     const title = isEpisode ? (item.title || podcast?.title || 'Podcast') : (item.title || 'Podcast');
     const artist = isEpisode ? (podcast?.title || item.author || '') : (item.author || '');
     const image = qualityImageUrl(cleanUrl(item.image) || cleanUrl(podcast?.image) || '', 'podcast');
-    const artwork = image ? [{ src: image, sizes: isDataSaver() ? '100x100' : '512x512' }] : [];
+    const absImage = image ? new URL(image, location.href).href : '';
+    const playing = isPlayingNow();
     try {
-      navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: 'Podcasts', artwork });
-      navigator.mediaSession.playbackState = audio && !audio.paused ? 'playing' : 'paused';
+      if (window.AndroidRadio?.updateMedia) window.AndroidRadio.updateMedia(title, artist || 'Podcasts', podcast?.title || 'Podcasts', absImage, playing);
+    } catch {}
+    if (!('mediaSession' in navigator)) return;
+    const artwork = absImage ? [{ src: absImage, sizes: isDataSaver() ? '100x100' : '512x512' }] : [];
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: podcast?.title || 'Podcasts', artwork });
+      navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
     } catch {}
   }
   function bindPodcastMedia() {
+    window.__miRadioPodcastAction = action => {
+      if (!P.current) return false;
+      if (action === 'play') { if (audio?.paused) togglePlay(); return true; }
+      if (action === 'pause') { if (audio && !audio.paused) audio.pause(); return true; }
+      if (action === 'toggle') { togglePlay(); return true; }
+      if (action === 'next') { nextTrack(false); return true; }
+      if (action === 'prev') { prevTrack(); return true; }
+      if (action === 'stop') { closePodcastPlayer(); return true; }
+      return false;
+    };
     if (!('mediaSession' in navigator)) return;
     const set = (action, handler) => { try { navigator.mediaSession.setActionHandler(action, handler); } catch {} };
     set('play', () => { if (P.current && audio?.paused) togglePlay(); });
@@ -1903,7 +2070,7 @@ export function installPodcasts(deps = {}) {
     markPlaying(); syncPlayerUI(); syncTime();
     if (!P.audioErrorShown) { P.audioErrorShown = true; deps.toast?.(P.current.podcastId ? '❌ No se pudo reproducir este episodio' : '❌ No se pudo reproducir este podcast', 4500); }
   }
-  function playItem(item, { queue = null } = {}) {
+  function playItem(item, { queue = null, autoplay = true, startAt = null } = {}) {
     if (!item || !item.audio) { deps.toast?.('Este podcast no tiene audio disponible', 4000); return; }
     if (!P.open) return;
     if (P.current && P.current.id === item.id) {
@@ -1911,12 +2078,15 @@ export function installPodcasts(deps = {}) {
       syncPlayerUI();
       togglePlay(); return;
     }
+    if (P.current) { saveProgress(true); persistCurrentState(true); }
     if (queue && queue.length) P.queue = queue.filter(row => row && row.audio);
     else if (!P.queue.some(row => row.id === item.id)) P.queue = [item];
     if (!P.queue.some(row => row.id === item.id)) P.queue.unshift(item);
     P.playerOpen = true;
-    P.current = item; P.currentTime = 0; P.seeking = false; P.loadingAudio = true; P.playing = false;
+    P.current = item; P.currentTime = 0; P.seeking = false; P.loadingAudio = !!autoplay; P.playing = false;
     P.historyMark = null; P.audioErrorShown = false;
+    activeSourceId = null; activeResumeTime = 0;
+    const resumeAt = startAt == null ? 0 : Math.max(0, Number(startAt) || 0);
     const podcast = item.podcastItem || (item.podcastId && P.episodes?.podcast?.id === item.podcastId ? P.episodes.podcast : null) || (!item.podcastId ? item : null);
     if (podcast) prepareEpisodes(podcast);
     bindPodcastMedia(); syncPlayerUI(); markPlaying();
@@ -1927,12 +2097,33 @@ export function installPodcasts(deps = {}) {
       if (!/^blob:/i.test(finalSource)) {
         try { finalSource = deps.audioUrl?.(finalSource) || finalSource; } catch {}
       }
+      activeSourceId = item.id;
+      activeResumeTime = resumeAt > 0 ? resumeAt : savedPosition(item, 0);
+      audio.preload = autoplay ? 'auto' : 'metadata';
       audio.src = finalSource;
+      let resumeApplied = false;
+      const applyResume = () => {
+        if (P.current !== item || resumeApplied) return;
+        resumeApplied = true;
+        const duration = currentDuration();
+        const target = resumeAt > 0 ? resumeAt : savedPosition(item, duration);
+        if (target > 0 && duration > LONG_AUDIO && target < duration - 3) {
+          try { audio.currentTime = target; } catch {}
+        }
+        activeResumeTime = 0;
+        syncTime();
+      };
+      audio.addEventListener('loadedmetadata', applyResume, { once: true });
       audio.load();
+      if (!autoplay) {
+        P.loadingAudio = false; P.playing = false;
+        markPlaying(); syncPlayerUI(); persistCurrentState(true);
+        return;
+      }
       const promise = audio.play();
       if (promise?.catch) promise.catch(error => {
         if (error?.name === 'AbortError') return;
-        if (error?.name === 'NotAllowedError') { P.loadingAudio = false; syncPlayerUI(); markPlaying(); return; }
+        if (error?.name === 'NotAllowedError') { P.loadingAudio = false; syncPlayerUI(); markPlaying(); persistCurrentState(true); return; }
         handleAudioError();
       });
     };
@@ -1974,6 +2165,7 @@ export function installPodcasts(deps = {}) {
   function nextTrack(auto = false) { queueStep(1, auto); }
   function stopAudio() {
     try { audio.pause(); } catch {}
+    activeSourceId = null; activeResumeTime = 0;
     try { audio.removeAttribute('src'); audio.load(); } catch {}
     P.playing = false; P.loadingAudio = false; P.seeking = false; P.historyMark = null;
     try { if ('mediaSession' in navigator) { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; } } catch {}
@@ -1985,25 +2177,36 @@ export function installPodcasts(deps = {}) {
   }
   function closePodcastPlayer() {
     if (!P.current && !P.playerOpen) return;
+    saveProgress(true);
     stopAudio();
     cancelPodcastSleep({ silent: true });
-    P.current = null; P.queue = []; P.playerOpen = false; P.playing = false; P.loadingAudio = false;
+    P.current = null; P.queue = []; clearLastSession(); P.playerOpen = false; P.playing = false; P.loadingAudio = false;
     syncPlayerUI();
   }
-  function shareCurrent() {
+  async function copyTextSafe(text) {
+    try {
+      const bridge = window.AndroidRadio;
+      if (bridge && typeof bridge.copy === 'function') {
+        const ok = bridge.copy(String(text));
+        if (ok !== false) return true;
+      }
+    } catch {}
+    try {
+      if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(String(text)); return true; }
+    } catch {}
+    return false;
+  }
+  async function shareCurrent() {
     if (!P.current) return;
     const target = P.current.podcastItem || (P.current.podcastId && P.episodes?.podcast?.id === P.current.podcastId ? P.episodes.podcast : null) || P.current;
-    const url = target.link || target.feed || location.href;
+    const url = cleanUrl(target.link) || cleanUrl(target.feed) || location.href;
     const title = target.title || P.current.title || 'Podcast';
     if (navigator.share) {
       navigator.share({ title, url }).catch(error => { if (error?.name !== 'AbortError') deps.toast?.('No se pudo compartir este podcast', 3500); });
       return;
     }
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(url).then(() => deps.toast?.('🔗 Enlace copiado al portapapeles', 3000)).catch(() => deps.toast?.(url, 5000));
-      return;
-    }
-    deps.toast?.(url, 5000);
+    if (await copyTextSafe(url)) deps.toast?.('🔗 Enlace copiado al portapapeles', 3000);
+    else deps.toast?.(url, 5000);
   }
   function setVolume(value, { unmute = true } = {}) {
     const volume = clamp(Math.round(Number(value) || 0), 0, 100);
@@ -2164,22 +2367,39 @@ export function installPodcasts(deps = {}) {
   /* ---------- Eventos de audio ---------- */
   audio.addEventListener('loadedmetadata', () => { syncTime(); syncPlayerUI(); });
   audio.addEventListener('durationchange', () => { syncTime(); });
-  audio.addEventListener('timeupdate', () => { if (!P.seeking) syncTime(); });
+  audio.addEventListener('timeupdate', () => {
+    if (!P.seeking) syncTime();
+    if (P.current && activeSourceId === P.current.id) {
+      saveProgress(false);
+      persistCurrentState(false);
+    }
+  });
+  audio.addEventListener('seeked', () => { if (P.current) persistCurrentState(true); });
   audio.addEventListener('play', () => {
     P.loadingAudio = false; P.playing = true;
     if (P.current && P.historyMark !== P.current.id) { P.historyMark = P.current.id; pushHistory(P.current); }
     markPlaying(); syncPlayerUI();
+    if (P.current) persistCurrentState(true);
   });
-  audio.addEventListener('playing', () => { P.loadingAudio = false; P.playing = true; markPlaying(); syncPlayerUI(); });
-  audio.addEventListener('pause', () => { P.playing = false; P.loadingAudio = false; markPlaying(); syncPlayerUI(); });
+  audio.addEventListener('playing', () => { P.loadingAudio = false; P.playing = true; markPlaying(); syncPlayerUI(); if (P.current) persistCurrentState(true); });
+  audio.addEventListener('pause', () => {
+    P.playing = false; P.loadingAudio = false; markPlaying(); syncPlayerUI();
+    if (P.current && activeSourceId === P.current.id) persistCurrentState(true);
+  });
   audio.addEventListener('waiting', () => { if (!audio.paused) { P.loadingAudio = true; syncPlayerUI(); markPlaying(); } });
   audio.addEventListener('stalled', () => { if (!audio.paused) { P.loadingAudio = true; syncPlayerUI(); markPlaying(); } });
   audio.addEventListener('ended', () => {
     P.playing = false; P.loadingAudio = false;
+    if (P.current) { clearPosition(P.current); persistCurrentState(true); }
     if (P.queue.length > 1) { nextTrack(true); return; }
+    if (P.current) persistCurrentState(true);
     syncTime(); markPlaying(); syncPlayerUI();
   });
   audio.addEventListener('error', handleAudioError);
+  const persistNow = () => { if (P.current) { saveProgress(true); persistCurrentState(true); } };
+  window.addEventListener('pagehide', persistNow);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') persistNow(); });
+  window.addEventListener('beforeunload', persistNow);
 
   /* ---------- Eventos de interfaz ---------- */
   const dsButton = $('#dsPodcasts');
@@ -2507,20 +2727,24 @@ export function installPodcasts(deps = {}) {
   function cleanStateRaw(raw) {
     if (!raw || typeof raw !== 'object' || raw.i == null) return null;
     const text = (v, n) => v == null ? '' : String(v).slice(0, n);
+    const url = v => { const clean = cleanUrl(v); return clean ? clean.slice(0, 1000) : ''; };
     return {
-      i: text(raw.i, 120), t: text(raw.t, 300), a: text(raw.a, 200), cover: text(raw.cover ?? raw.u ?? raw.image, 1000), l: text(raw.l, 20),
+      i: text(raw.i, 120), t: text(raw.t, 300), a: text(raw.a, 200), cover: url(raw.cover ?? raw.u ?? raw.image), l: text(raw.l, 20),
       c: Array.isArray(raw.c) ? raw.c.slice(0, 12).map(x => text(x, 60)) : [], e: Math.max(0, Number(raw.e) || 0),
-      p: Number(raw.p) || 0, d: Number(raw.d) || 0, o: Number(raw.o) || 0, x: text(raw.x, 1000), n: Number(raw.n) || 0,
-      s: text(raw.s, 4000), k: text(raw.k, 1000), r: text(raw.r, 1000), g: text(raw.g, 300), h: text(raw.h, 60),
+      p: Number(raw.p) || 0, d: Number(raw.d) || 0, o: Number(raw.o) || 0, x: url(raw.x), n: Number(raw.n) || 0,
+      s: text(raw.s, 4000), k: url(raw.k), r: url(raw.r), g: text(raw.g, 300), h: text(raw.h, 60),
       f: text(raw.f, 120), q: raw.q === 1 || raw.q === true ? 1 : 0, z: Number(raw.z) || 0, m: text(raw.m, 120),
     };
   }
   function cleanEpisodeState(raw) {
     if (!raw || typeof raw !== 'object' || raw.id == null) return null;
     const text = (v, n) => v == null ? '' : String(v).slice(0, n);
+    const url = v => { const clean = cleanUrl(v); return clean ? clean.slice(0, 1000) : ''; };
+    const audio = url(raw.audio);
+    if (!audio) return null;
     return {
-      id: text(raw.id, 200), title: text(raw.title, 300), audio: text(raw.audio, 1000), image: text(raw.image, 1000),
-      link: text(raw.link, 1000), date: Number(raw.date) || 0, duration: Number(raw.duration) || 0, description: text(raw.description, 4000),
+      id: text(raw.id, 200), title: text(raw.title, 300), audio, image: url(raw.image),
+      link: url(raw.link), date: Number(raw.date) || 0, duration: Number(raw.duration) || 0, description: text(raw.description, 4000),
     };
   }
   function exportState() {
@@ -3008,6 +3232,7 @@ export function installPodcasts(deps = {}) {
   loadDownloads();
   return {
     open, close,
+    resumeLast: resumeLastSession,
     get abierto() { return P.open; },
     exportState, importState,
     volume: () => P.volume,

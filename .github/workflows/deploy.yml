@@ -4,6 +4,15 @@ on:
   push:
     branches: [main, master]
   workflow_dispatch:
+    inputs:
+      release_title:
+        description: 'Título de la nueva release'
+        required: false
+        type: string
+      release_description:
+        description: 'Descripción de la nueva release'
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -115,8 +124,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: app-android-${{ github.run_number }}
-          name: RADIOPODCASTSFM para Android
-          body: |
-            Descarga **RADIOPODCASTSFM.apk** desde el móvil e instálalo (permite instalar apps de fuera de la tienda).
+          name: ${{ inputs.release_title || 'Radio Podcasts FM para Android' }}
+          body: ${{ inputs.release_description || 'Descarga **RADIOPODCASTSFM.apk** desde el móvil e instálalo (permite instalar apps de fuera de la tienda).' }}
           files: RADIOPODCASTSFM.apk
           make_latest: true

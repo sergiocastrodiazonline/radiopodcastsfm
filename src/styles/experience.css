@@ -174,6 +174,9 @@ div.gearRow.gearStatic:hover{border-color:var(--color-border);background:color-m
 .gearProxyBody .lbl{margin-top:8px}
 .gearProxyBody .inp{font-size:var(--font-size-body); font-weight:var(--font-weight-body); line-height:var(--line-height-body); }
 .gearFoot{margin:0;padding:11px 22px calc(11px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--color-border);font-size:var(--font-size-caption);color:var(--color-muted);text-align:center;background:var(--color-elevated); font-weight:var(--font-weight-caption); line-height:var(--line-height-caption); }
+.gearVersion{display:block;margin-top:3px;color:var(--color-text);font-variant-numeric:tabular-nums}
+.gearUpdate{display:inline-flex;margin-top:7px;min-height:36px;padding:0 var(--space-16)}
+.gearUpdate.hidden{display:none}
 @media (min-width:1024px){
   #mGear .gearHead{padding:20px 22px 14px}
   .gearPanels{padding:16px 18px 10px}

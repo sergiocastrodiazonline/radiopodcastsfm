@@ -73,6 +73,53 @@ summary:focus-visible,
   -webkit-overflow-scrolling: touch;
 }
 
+/* Ventanas y menús en pantallas cortas: dejan sitio a la barra superior y se pueden desplazar. */
+.modal-bg {
+  box-sizing: border-box;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.modal-bg > .modal {
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 1023px) {
+  .modal-bg > .modal {
+    max-height: calc(100vh - 16px - env(safe-area-inset-top, 0px));
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px));
+  }
+}
+
+@media (max-height: 560px) {
+  .modal {
+    padding-top: calc(var(--space-16) + env(safe-area-inset-top, 0px));
+  }
+
+  #mGear .gearHead {
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    padding-bottom: 8px;
+  }
+
+  #mGear .gearFoot {
+    padding-top: 7px;
+    padding-bottom: calc(7px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 #side,
 #np,
 #dsMenu,

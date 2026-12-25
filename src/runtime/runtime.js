@@ -1559,6 +1559,14 @@ PATS.push(...[
     ["Seleccionar carpeta", "Select folder", "Sélectionner le dossier", "Ordner auswählen", "Seleziona cartella", "Selecionar pasta"],
     ["Seleccionar enlace", "Select link", "Sélectionner le lien", "Link auswählen", "Seleziona link", "Selecionar ligação"]
   ]);
+  ROWS.push(...[
+    ["Copiar dirección del stream", "Copy stream address", "Copier l'adresse du flux", "Stream-Adresse kopieren", "Copia indirizzo dello stream", "Copiar endereço do stream"],
+    ["Dirección del stream copiada", "Stream address copied", "Adresse du flux copiée", "Stream-Adresse kopiert", "Indirizzo dello stream copiato", "Endereço do stream copiado"],
+    ["Descargar nueva versión", "Download new version", "Télécharger la nouvelle version", "Neue Version herunterladen", "Scarica nuova versione", "Transferir nova versão"],
+    ["Nueva versión disponible", "New version available", "Nouvelle version disponible", "Neue Version verfügbar", "Nuova versione disponibile", "Nova versão disponível"],
+    ["Versión de la app", "App version", "Version de l'app", "App-Version", "Versione dell'app", "Versão da app"],
+    ["Versión web", "Web version", "Version web", "Web-Version", "Versione web", "Versão web"]
+  ]);
   const CACHE = { en: '(cached)', fr: '(cache)', de: '(Cache)', it: '(cache)', pt: '(cache)' };
   const hooks = [], REC = new WeakMap(), maps = {};
   let lang = 'es', loc = 'es-ES', mo = null;
@@ -2300,6 +2308,7 @@ function rebuild() {
   S.all = !S.stations.length ? [] : [...S.stations, ...S.custom.map(c => makeStation({ ...c, custom: true })), ...S.shared];
   S.byId = new Map(S.all.map(s => [s.id, s]));
   RMAP.setStations(S.all);
+  scheduleNativeStationsSync();
   setSubtitle();
   if ($('#mCustom')?.classList.contains('on')) renderCustomList();
   fillCountries();
@@ -3230,12 +3239,12 @@ function scheduleReconnect(st) {
   if (STREAMS.reconnecting) return;
   clearTimeout(STREAMS.rcT); clearTimeout(STREAMS.stallT);
   if (!navigator.onLine) return waitForNet();
-  if (STREAMS.tries >= MAX_RECONNECT) { giveUp('Se perdió la señal. Pulsa ▶ para reintentar'); toast(`Se ha perdido la señal de ${st.n}. Pulsa ▶ para reintentar.`, 5000); return; }
   STREAMS.tries++; STREAMS.live = false; STREAMS.reconnecting = true;
   if (STREAMS.tries % 3 === 0 && STREAMS.cands.length > 1) STREAMS.i = (STREAMS.i + 1) % STREAMS.cands.length;
-  setStatus(`Reintentando (${STREAMS.tries}/${MAX_RECONNECT})…`); setBtn();
+  const shown = Math.min(STREAMS.tries, MAX_RECONNECT);
+  setStatus(`Reintentando (${shown}/${MAX_RECONNECT})…`); setBtn();
   const tok = playToken;
-  STREAMS.rcT = setTimeout(() => { if (tok === playToken && STREAMS.want) startCandidate(st, STREAMS.i, tok); }, Math.min(2000 * STREAMS.tries, 10000));
+  STREAMS.rcT = setTimeout(() => { if (tok === playToken && STREAMS.want) startCandidate(st, STREAMS.i, tok); }, Math.min(2000 * STREAMS.tries, 30000));
 }
 async function rbStreams(st) {
   const j = await rb('/json/stations/search?hidebroken=true&limit=25&order=votes&reverse=true&name=' + encodeURIComponent(st.n));
@@ -3317,10 +3326,23 @@ function resumePlay() {
   if (!audio.getAttribute('src') || STREAMS.dead || Date.now() - STREAMS.pausedAt > 15000) play(S.current, false, true);
   else audio.play().catch(e => e.name === 'NotAllowedError' ? blocked() : onFail());
 }
+function retryRadioNow() {
+  const st = S.current; if (!st || !STREAMS.want || STREAMS.live) return;
+  if (!navigator.onLine) return waitForNet();
+  Object.assign(STREAMS, { waitOnline: false, tries: 0, reconnecting: false, want: true });
+  clearStream();
+  if (STREAMS.cands.length) startCandidate(st, STREAMS.i, playToken); else play(st, false, true);
+}
 window.addEventListener('online', () => {
   const st = S.current; if (!st || !(STREAMS.waitOnline || (STREAMS.want && !STREAMS.live))) return;
-  Object.assign(STREAMS, { waitOnline: false, tries: 0, reconnecting: false, want: true }); clearStream();
-  if (STREAMS.cands.length) startCandidate(st, STREAMS.i, playToken); else play(st, false, true);
+  retryRadioNow();
+});
+window.addEventListener('offline', () => {
+  if (STREAMS.want && !STREAMS.live) waitForNet();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (STREAMS.want && !STREAMS.live && navigator.onLine) retryRadioNow();
 });
 async function play(st, auto, keepModes = false) {
   if (!keepModes) stopRadioModes();
@@ -3414,9 +3436,63 @@ function syncNativeMedia(playing = wantsOn()) {
   } catch {}
 }
 window.__miRadioMediaAction = action => {
+  try { if (window.__miRadioPodcastAction && window.__miRadioPodcastAction(action)) return; } catch {}
   if (action === 'play') resumePlay();
   else if (action === 'toggle') togglePlay();
   else if (action === 'pause' || action === 'stop') userPause();
+};
+window.__miRadioPlayStation = id => {
+  const st = S.byId?.get(String(id)) || (S.all || []).find(s => String(s.id) === String(id));
+  if (!st || !st.s) return false;
+  try { if (PODCASTS.abierto) PODCASTS.close(); } catch {}
+  play(st, true);
+  return true;
+};
+function syncNativeStations() {
+  try {
+    const bridge = window.AndroidRadio;
+    if (!bridge || typeof bridge.setStations !== 'function') return;
+    const list = (S.all || []).filter(s => s && s.s).map(s => ({
+      id: String(s.id), n: String(s.n || ''), c: String(s.c || ''), p: String(s.p || ''),
+      cc: String(s.cc || ''), logo: String(LOGO.cache[s.id] || ''),
+    }));
+    bridge.setStations(JSON.stringify(list));
+  } catch {}
+}
+function scheduleNativeStationsSync() {
+  clearTimeout(scheduleNativeStationsSync.t);
+  scheduleNativeStationsSync.t = setTimeout(syncNativeStations, 400);
+}
+window.__miRadioResume = () => {
+  try { if (STREAMS.want && !STREAMS.live) retryRadioNow(); } catch {}
+  try { checkAppUpdate?.(); } catch {}
+  syncNativeStations();
+  try { if (window.__miRadioPodcastResume) window.__miRadioPodcastResume(); } catch {}
+};
+window.__miRadioUpdateAvailable = (version, url) => {
+  if (!version) return;
+  const link = cleanUrl(url || '');
+  const safeLink = /^https:\/\/github\.com\//i.test(link) ? link : '';
+  const el = $('#gearUpdate');
+  if (el && safeLink) {
+    el.href = safeLink;
+    el.textContent = `⬇️ ${I18N.tr('Descargar nueva versión')} (${version})`;
+    el.classList.remove('hidden');
+  }
+  if (LS.get('updateSeen', '') !== String(version)) {
+    LS.set('updateSeen', String(version));
+    toast(`⬇️ ${I18N.tr('Nueva versión disponible')}: ${version}`, 6500);
+  }
+};
+window.__miRadioSleepExpired = kind => {
+  if (kind === 'pod') { try { if (window.__miRadioPodcastSleepExpired) return window.__miRadioPodcastSleepExpired(); } catch {} return; }
+  const wasActive = !!(SLEEP.active || (Number(LS.get('sleepUntil', 0)) || 0) > 0);
+  LS.set('sleepUntil', 0); LS.set('sleepTotal', 0); sleepTotal = 0;
+  clearInterval(sleepTicker); sleepTicker = 0;
+  SLEEP.cancel();
+  userPause();
+  stopSleepFade(true);
+  if (wasActive) toast('🌙 Temporizador: sonido detenido', 5000);
 };
 
 /* ---------- Temporizador de apagado: solo radio ---------- */
@@ -3437,9 +3513,18 @@ function startSleepFadeTicker() {
     applySleepFade(SLEEP.remaining());
   }, 250);
 }
+function scheduleNativeSleep(kind, until) {
+  try {
+    const bridge = window.AndroidRadio;
+    if (!bridge) return;
+    if (until && until > Date.now()) bridge.scheduleSleep?.(Number(until), kind);
+    else bridge.cancelSleep?.(kind);
+  } catch {}
+}
 const SLEEP = createSleepTimer({
   onExpire: () => {
     LS.set('sleepUntil', 0); LS.set('sleepTotal', 0); sleepTotal = 0;
+    scheduleNativeSleep('radio', 0);
     clearInterval(sleepTicker); sleepTicker = 0;
     SLEEP_FADE.factor = 0; applyRadioVolume();
     userPause();
@@ -3467,6 +3552,7 @@ function scheduleSleep(minutes, custom = false) {
     if (custom) SLEEP.startCustom(minutes); else SLEEP.start(minutes);
     sleepTotal = Math.max(1, SLEEP.deadline - Date.now());
     LS.set('sleepUntil', SLEEP.deadline); LS.set('sleepTotal', sleepTotal);
+    scheduleNativeSleep('radio', SLEEP.deadline);
     applySleepFade(SLEEP.remaining()); startSleepFadeTicker();
     closeModals();
     toast(`🌙 Apagado programado en ${Number(minutes)} minutos`);
@@ -3484,17 +3570,21 @@ $('#sleepCustomForm').onsubmit = event => {
 };
 $('#sleepCancel').onclick = () => {
   SLEEP.cancel(); LS.set('sleepUntil', 0); LS.set('sleepTotal', 0); sleepTotal = 0;
+  scheduleNativeSleep('radio', 0);
   stopSleepFade(true);
   toast('Temporizador cancelado');
 };
 const savedSleepTotal = Number(LS.get('sleepTotal', 0));
 sleepTotal = Number.isFinite(savedSleepTotal) && savedSleepTotal > 0 ? savedSleepTotal : 0;
-SLEEP.restore(LS.get('sleepUntil', 0));
+const savedSleepUntil = Number(LS.get('sleepUntil', 0)) || 0;
+SLEEP.restore(savedSleepUntil);
 if (SLEEP.active) {
   if (!sleepTotal || sleepTotal < SLEEP.remaining()) { sleepTotal = SLEEP.remaining(); LS.set('sleepTotal', sleepTotal); }
+  scheduleNativeSleep('radio', SLEEP.deadline);
   applySleepFade(SLEEP.remaining()); startSleepFadeTicker();
 } else {
-  sleepTotal = 0; LS.set('sleepTotal', 0); stopSleepFade(true);
+  sleepTotal = 0; LS.set('sleepTotal', 0); scheduleNativeSleep('radio', 0); stopSleepFade(true);
+  if (savedSleepUntil > 0 && savedSleepUntil <= Date.now()) LS.set('wasPlaying', '');
 }
 
 /* ---------- Parada y reinicio del reproductor de radio ---------- */
@@ -5322,9 +5412,9 @@ $('#mEq').addEventListener('click', e => {
 });
 
 /* ---------- Compartir (cualquier app en móvil/iPad; copiar en escritorio) ---------- */
-const WEB_URL = 'https://radiocity-streaming.github.io';
-const shareBase = () => WEB_URL;
-const shareMessage = name => `Listen to ${name} on Radio City Streaming ${shareBase()}`;
+const APP_BASE = (location.origin + (import.meta.env.BASE_URL || '/')).replace(/\/+$/, '');
+const shareBase = () => APP_BASE;
+const shareMessage = name => `Listen to ${name} on Radio Podcasts FM ${shareBase()}`;
 const shareDevice = () => {
   try {
     return matchMedia('(pointer: coarse)').matches
@@ -5340,16 +5430,34 @@ function shareLink(st) {
   return b + '/#' + p.toString();
 }
 function copyShareText(text) {
+  const value = String(text ?? '');
+  if (!value) return Promise.reject(new Error('copy'));
+  const bridge = window.AndroidRadio;
+  if (bridge && typeof bridge.copy === 'function') {
+    try { bridge.copy(value); return Promise.resolve(); } catch {}
+  }
   const fallback = () => new Promise((resolve, reject) => {
     const area = document.createElement('textarea');
-    area.value = text; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0';
+    area.value = value; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0';
     document.body.appendChild(area); area.select();
     let ok = false; try { ok = document.execCommand('copy'); } catch {}
     area.remove(); ok ? resolve() : reject(new Error('copy'));
   });
-  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text).catch(fallback);
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(value).catch(fallback);
   return fallback();
 }
+function currentStreamUrl() {
+  const st = S.current;
+  if (!st) return '';
+  return cleanUrl(S.curUrl) || cleanUrl(STREAMS.raw) || candidatesFor(st)[0] || cleanUrl(st.s) || '';
+}
+function copyRadioStream() {
+  if (!S.current) return toast('Elige una emisora primero');
+  const url = currentStreamUrl();
+  if (!url) return toast('Esta emisora no tiene stream directo.');
+  return copyShareText(url).then(() => toast('🔗 Dirección del stream copiada', 2600), () => toast('No se pudo copiar'));
+}
+window.addEventListener('radio:copy-stream', copyRadioStream);
 async function shareName(name) {
   if (!name) return;
   const text = shareMessage(name);
@@ -5372,13 +5480,15 @@ function openShare(st) {
 function renderShare() {
   const st = S.shareSt, text = shareMessage(st?.n || '');
   $('#mShareBody').innerHTML = `
-    <div class="flex items-center"><h3 class="font-bold text-lg flex-1">📤 Compartir</h3><button class="btn" data-close>✕</button></div>
+    <div class="flex items-center"><h3 class="font-bold text-lg flex-1" id="shareTitle">📤 Compartir</h3><button type="button" class="btn" data-close aria-label="Cerrar">✕</button></div>
     <p class="text-sm mt-2 break-words">${esc(text)}</p>
-    <button class="row" id="shCopy">📋 Copiar texto</button>
-    ${navigator.share ? '<button class="row" id="shNative">📤 Compartir con otra app…</button>' : ''}`;
+    <button type="button" class="row" id="shCopy">📋 Copiar texto</button>
+    <button type="button" class="row" id="shCopyStream">🔗 Copiar dirección del stream</button>
+    ${navigator.share ? '<button type="button" class="row" id="shNative">📤 Compartir con otra app…</button>' : ''}`;
   $('#mShareBody [data-close]').onclick = closeModals;
   $('#shCopy').onclick = () => shareCopy(st?.n);
-  const n = $('#shNative'); if (n) n.onclick = () => navigator.share({ title: st?.n || 'Radio City Streaming', text }).catch(() => {});
+  $('#shCopyStream').onclick = () => copyRadioStream();
+  const n = $('#shNative'); if (n) n.onclick = () => navigator.share({ title: st?.n || 'Radio Podcasts FM', text }).catch(() => {});
 }
 $('#btnShare').onclick = () => { if (!S.current) return toast('Elige una emisora primero'); shareName(S.current.n); };
 
@@ -5485,8 +5595,8 @@ $('#xPass').onclick = async () => {
     qr = `<img alt="QR" src="${c.createDataURL(4, 8)}" style="background:#fff;border-radius:12px;margin:12px auto 4px;display:block;max-width:100%"><p class="text-xs text-slate-400 text-center">Escanéalo con el otro dispositivo: se cargará todo y se combinará con lo que ya tenga.</p>`;
   } catch { qr = '<p class="text-xs text-amber-300 mt-3">No se pudo generar el QR (sin conexión). Usa el enlace.</p>'; }
   o.innerHTML = qr + `<button class="row" id="xCopy">📋 Copiar enlace</button>${navigator.share ? '<button class="row" id="xNative">📤 Compartir enlace…</button>' : ''}<p class="text-[length:calc(11px_*_var(--font-scale))] text-slate-500 mt-2 break-all">${esc(link.length > 160 ? link.slice(0, 160) + '…' : link)}</p>`;
-  $('#xCopy').onclick = () => navigator.clipboard?.writeText(link).then(() => toast('🔗 Enlace copiado'), () => toast('No se pudo copiar'));
-  const n = $('#xNative'); if (n) n.onclick = () => navigator.share({ title: 'Mi Radio FM', text: 'Mis emisoras de Mi Radio FM', url: link }).catch(() => {});
+  $('#xCopy').onclick = () => copyShareText(link).then(() => toast('🔗 Enlace copiado'), () => toast('No se pudo copiar'));
+  const n = $('#xNative'); if (n) n.onclick = () => navigator.share({ title: 'Radio Podcasts FM', text: 'Mis emisoras de Radio Podcasts FM', url: link }).catch(() => {});
 };
 $('#xSave').onclick = () => openExport();
 $('#xLoad').onclick = () => $('#fileBackup').click();
@@ -5521,7 +5631,8 @@ function openFromHash() {
   return true;
 }
 function restoreLast() {
-  if (!LS.get('autoLast', false)) return;
+  const playingId = LS.get('wasPlaying', '');
+  if (!LS.get('autoLast', false) && !playingId) return;
   const l = LS.get('last', null); if (!l || !l.id) return;
   let st = S.byId.get(l.id);
   if (!st && cleanUrl(l.s)) {
@@ -5530,6 +5641,11 @@ function restoreLast() {
   }
   if (!st || !st.s) return;
   S.current = st; S.playerOpen = true; S.nowSong = ''; S.nowArtist = S.nowTitle = '';
+  if (playingId && playingId === st.id) {
+    updatePlayerUI();
+    play(st, true);
+    return;
+  }
   updatePlayerUI(); setStatus('Pulsa ▶ para escuchar'); setBtn();
 }
 window.addEventListener('hashchange', openFromHash);
@@ -6090,9 +6206,57 @@ syncRecordUI();
 
 setBtn(); updateFavBtn(); updateVol(); refreshStatus();
 
+let swReg = null, swReloadPending = false, swReloading = false;
+function audioBusyNow() {
+  try {
+    if (wantsOn()) return true;
+    const pod = document.getElementById('podAudio');
+    return !!(pod && !pod.paused && !pod.ended);
+  } catch { return false; }
+}
+function swReloadIfIdle() {
+  if (!swReloadPending || swReloading || audioBusyNow()) return;
+  swReloading = true;
+  location.reload();
+}
+async function checkAppUpdate() {
+  try { if (swReg) await swReg.update(); } catch {}
+  swReloadIfIdle();
+  try {
+    if (window.AndroidRadio?.checkUpdate) window.AndroidRadio.checkUpdate();
+  } catch {}
+}
+window.__miRadioCheckUpdate = checkAppUpdate;
 if ('serviceWorker' in navigator && import.meta.env.PROD && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   const base = import.meta.env.BASE_URL || '/';
-  window.addEventListener('load', () => navigator.serviceWorker.register(`${base}sw.js`, { scope: base, updateViaCache: 'none' }).then(r => { setInterval(() => r.update().catch(() => {}), 6 * 3600e3); }).catch(() => {}), { once: true });
+  window.addEventListener('load', () => {
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register(`${base}sw.js`, { scope: base, updateViaCache: 'none' }).then(reg => {
+      swReg = reg;
+      const activateWaiting = worker => { try { if (worker) worker.postMessage('SKIP_WAITING'); } catch {} };
+      activateWaiting(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const worker = reg.installing;
+        if (!worker) return;
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) activateWaiting(worker);
+        });
+      });
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController) return;
+        swReloadPending = true;
+        swReloadIfIdle();
+      });
+      const check = () => reg.update().catch(() => {});
+      setInterval(check, 15 * 60e3);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkAppUpdate(); } });
+      window.addEventListener('focus', checkAppUpdate);
+      window.addEventListener('pageshow', checkAppUpdate);
+      window.addEventListener('online', checkAppUpdate);
+      document.addEventListener('pause', () => setTimeout(swReloadIfIdle, 3000), true);
+      document.addEventListener('ended', () => setTimeout(swReloadIfIdle, 1000), true);
+    }).catch(() => {});
+  }, { once: true });
 }
 
 function nowLine() {
@@ -10395,8 +10559,16 @@ function selectGearTab(tab) {
   syncGearControls();
   requestAnimationFrame(() => scrollGearTo(valid));
 }
+function syncGearVersion() {
+  const el = $('#gearVersion'); if (!el) return;
+  let native = '';
+  try { native = String(window.AndroidRadio?.appVersion?.() || '').trim(); } catch {}
+  const web = typeof __APP_VERSION__ !== 'undefined' ? String(__APP_VERSION__) : '';
+  el.textContent = native ? `${I18N.tr('Versión de la app')}: ${native}` : (web ? `${I18N.tr('Versión web')}: ${web}` : '');
+}
 function openGear(tab = 'app') {
   closeModals();
+  syncGearVersion();
   selectGearTab(tab);
   openModal('mGear');
   requestAnimationFrame(() => { scrollGearTo(gearTab); $('#mGear .gearClose')?.focus({ preventScroll: true }); });
@@ -10742,6 +10914,7 @@ setIconTranslator(I18N.tr);
   }, true));
 })();
 I18N.init();
+syncGearVersion();
 return (async () => {
   await CACHE_PURGA.p;
   await PERSIST_READY;
@@ -10755,11 +10928,15 @@ return (async () => {
     await EXPERIENCE.requestConsent();
   }
   finishBootInterface();
-  if (document.body.classList.contains('podcast-on')) { updateFavBtn(); flushBootPendingOffline(); return; }
-  if (!openFromHash()) restoreLast();
-  else closeMenu();
+  if (document.body.classList.contains('podcast-on')) { updateFavBtn(); try { PODCASTS.resumeLast?.(); } catch {} flushBootPendingOffline(); return; }
+  if (!openFromHash()) {
+    let podcastResumed = false;
+    try { podcastResumed = PODCASTS.resumeLast?.() === true; } catch {}
+    if (!podcastResumed) restoreLast();
+  } else closeMenu();
   updateFavBtn();
   renderNp();
+  syncGearVersion();
   flushBootPendingOffline();
 })();
 

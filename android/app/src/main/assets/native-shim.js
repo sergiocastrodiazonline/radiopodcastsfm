@@ -155,13 +155,25 @@
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: function () { return true; } });
   } catch (e) { }
 
-  // Portapapeles: si el API asíncrono falla, usar el nativo
+  // Portapapeles: usar el nativo si el API asíncrono no existe o falla
+  function nativeCopy(text) {
+    try { return !!bridge.copy(String(text)); } catch (e) { return false; }
+  }
   try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: function (text) {
+            return nativeCopy(text) ? Promise.resolve() : Promise.reject(new Error('copy'));
+          }
+        }
+      });
+    } else {
       var origWrite = navigator.clipboard.writeText.bind(navigator.clipboard);
       navigator.clipboard.writeText = function (text) {
         return origWrite(text).catch(function () {
-          bridge.copy(String(text));
+          if (!nativeCopy(text)) throw new Error('copy');
         });
       };
     }

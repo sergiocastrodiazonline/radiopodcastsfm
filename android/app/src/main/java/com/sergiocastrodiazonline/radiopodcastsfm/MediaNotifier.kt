@@ -14,17 +14,18 @@ import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Notificación de reproducción + sesión multimedia de Android para RADIOPODCASTSFM.
+ * Notificación de reproducción + sesión multimedia de RADIOPODCASTSFM.
  * Muestra la emisora, la canción y el artista en la barra de estado, la pantalla de
- * bloqueo y los controles multimedia, y devuelve play/pausa a la web.
+ * bloqueo, Android Auto y los controles multimedia, y devuelve play/pausa a la web.
  */
-class MediaNotifier(private val act: MainActivity) {
+class MediaNotifier private constructor(private val ctx: Context) {
 
     private val main = Handler(Looper.getMainLooper())
     private var session: MediaSession? = null
@@ -37,22 +38,30 @@ class MediaNotifier(private val act: MainActivity) {
     private var artLoading: String? = null
 
     init {
-        val s = MediaSession(act, "RADIOPODCASTSFM").apply {
+        val s = MediaSession(ctx, "RADIOPODCASTSFM").apply {
             setCallback(object : MediaSession.Callback() {
-                override fun onPlay() { act.mediaAction("play") }
-                override fun onPause() { act.mediaAction("pause") }
-                override fun onStop() { act.mediaAction("pause") }
+                override fun onPlay() { MainActivity.instance?.mediaAction("play") }
+                override fun onPause() { MainActivity.instance?.mediaAction("pause") }
+                override fun onStop() { MainActivity.instance?.mediaAction("pause") }
+                override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) {
+                    if (mediaId.isNullOrBlank()) return
+                    val act = MainActivity.instance
+                    if (act != null) act.playStationFromAuto(mediaId)
+                    else MainActivity.launchStation(ctx, mediaId)
+                }
             })
             try {
-                act.packageManager.getLaunchIntentForPackage(act.packageName)?.let { open ->
+                ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let { open ->
                     setSessionActivity(PendingIntent.getActivity(
-                        act, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        ctx, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     ))
                 }
             } catch (_: Exception) {}
         }
         session = s
     }
+
+    fun sessionToken() = session?.sessionToken
 
     fun update(newTitle: String?, newArtist: String?, newStation: String?, artUrl: String?, isPlaying: Boolean) {
         main.post {
@@ -92,7 +101,7 @@ class MediaNotifier(private val act: MainActivity) {
             } catch (_: Exception) {}
         }
         try {
-            (act.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIFICATION_ID)
+            (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIFICATION_ID)
         } catch (_: Exception) {}
     }
 
@@ -112,6 +121,7 @@ class MediaNotifier(private val act: MainActivity) {
             }
             return
         }
+        if (!url.startsWith("http://") && !url.startsWith("https://")) return
         Thread {
             var bmp: Bitmap? = null
             try {
@@ -176,7 +186,7 @@ class MediaNotifier(private val act: MainActivity) {
     private fun ensureChannel() {
         if (channelReady || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         try {
-            val nm = act.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val ch = NotificationChannel(CHANNEL_ID, "Reproducción", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Emisora, canción y artista en reproducción"
                 setShowBadge(false)
@@ -189,33 +199,32 @@ class MediaNotifier(private val act: MainActivity) {
 
     private fun canNotify(): Boolean {
         if (Build.VERSION.SDK_INT >= 33) {
-            return act.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            return ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         }
         return true
     }
 
-    private fun show() {
-        val s = session ?: return
-        if (!canNotify()) return
+    fun buildNotification(): Notification {
         ensureChannel()
+        val s = session
         try {
-            val open = act.packageManager.getLaunchIntentForPackage(act.packageName)?.let {
-                PendingIntent.getActivity(act, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let {
+                PendingIntent.getActivity(ctx, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             }
             val toggle = PendingIntent.getBroadcast(
-                act, 1,
-                Intent(ACTION_TOGGLE).setPackage(act.packageName),
+                ctx, 1,
+                Intent(ACTION_TOGGLE).setPackage(ctx.packageName),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val actionIcon = if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
             val actionLabel = if (playing) "Pausar" else "Reproducir"
 
             val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                Notification.Builder(act, CHANNEL_ID) else Notification.Builder(act)
+                Notification.Builder(ctx, CHANNEL_ID) else Notification.Builder(ctx)
             builder
                 .setSmallIcon(R.drawable.ic_stat_radio)
-                .setContentTitle(title.ifBlank { station })
-                .setContentText(artist.ifBlank { station })
+                .setContentTitle(title.ifBlank { station.ifBlank { "RADIOPODCASTSFM" } })
+                .setContentText(artist.ifBlank { station.ifBlank { "Listo para escuchar" } })
                 .apply {
                     if (station.isNotBlank() && station != title && !artist.contains(station)) setSubText(station)
                     art?.let { setLargeIcon(it) }
@@ -226,15 +235,29 @@ class MediaNotifier(private val act: MainActivity) {
                 .setOngoing(playing)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setCategory(Notification.CATEGORY_TRANSPORT)
-                .setStyle(Notification.MediaStyle()
-                    .setMediaSession(s.sessionToken)
-                    .setShowActionsInCompactView(0))
+                .apply {
+                    if (s != null) setStyle(Notification.MediaStyle()
+                        .setMediaSession(s.sessionToken)
+                        .setShowActionsInCompactView(0))
+                }
                 .addAction(Notification.Action.Builder(
-                    Icon.createWithResource(act, actionIcon), actionLabel, toggle
+                    Icon.createWithResource(ctx, actionIcon), actionLabel, toggle
                 ).build())
+            return builder.build()
+        } catch (_: Exception) {
+            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                Notification.Builder(ctx, CHANNEL_ID) else Notification.Builder(ctx)
+            return builder.setSmallIcon(R.drawable.ic_stat_radio)
+                .setContentTitle("RADIOPODCASTSFM").setContentText("Reproduciendo").build()
+        }
+    }
 
-            val nm = act.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.notify(NOTIFICATION_ID, builder.build())
+    private fun show() {
+        if (!canNotify()) return
+        ensureChannel()
+        try {
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(NOTIFICATION_ID, buildNotification())
         } catch (_: Exception) {}
     }
 
@@ -242,5 +265,12 @@ class MediaNotifier(private val act: MainActivity) {
         const val CHANNEL_ID = "radio_playback"
         const val NOTIFICATION_ID = 7001
         const val ACTION_TOGGLE = "com.sergiocastrodiazonline.radiopodcastsfm.MEDIA_TOGGLE"
+
+        @Volatile private var sharedInstance: MediaNotifier? = null
+
+        fun shared(context: Context): MediaNotifier =
+            sharedInstance ?: synchronized(this) {
+                sharedInstance ?: MediaNotifier(context.applicationContext).also { sharedInstance = it }
+            }
     }
 }

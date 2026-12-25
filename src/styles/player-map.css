@@ -92,7 +92,7 @@
 .pplay:hover { background: var(--color-text); transform: scale(1.04); }
 .pplay:active { transform: scale(0.98); }
 .pplay svg { width: 28px; height: 28px; }
-.pActions { display: flex; align-items: flex-start; justify-content: center; gap: clamp(8px, 3vw, 24px); flex: none; }
+.pActions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: clamp(8px, 3vw, 24px); flex: none; }
 .pAction { position: relative; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-circle); background: transparent; transition: color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
 .pAction:active:not(:disabled) { transform: scale(.98); }
 .pAction:hover { color: var(--color-text); background: transparent; transform: scale(1.04); }
