@@ -27,7 +27,7 @@ jobs:
           cache: 'npm'
 
       - name: Instalar dependencias
-        run: npm ci --no-audit --no-fund
+        run: npm ci --no-audit --no-fund --legacy-peer-deps
 
       - name: Pruebas unitarias
         run: npm run test:unit
