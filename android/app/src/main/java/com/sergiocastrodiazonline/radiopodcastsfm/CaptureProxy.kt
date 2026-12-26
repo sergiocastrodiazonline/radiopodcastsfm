@@ -168,7 +168,8 @@ object CaptureProxy {
             }
             val socket: Socket = if (protocol == "https") {
                 try {
-                    val ssl = SSLSocketFactory.getDefault().createSocket(plain, host, port, true) as SSLSocket
+                    val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+                    val ssl = factory.createSocket(plain, host, port, true) as SSLSocket
                     ssl.soTimeout = 12000
                     ssl.startHandshake()
                     ssl

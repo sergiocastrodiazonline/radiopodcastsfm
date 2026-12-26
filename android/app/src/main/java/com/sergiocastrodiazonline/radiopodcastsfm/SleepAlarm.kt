@@ -87,8 +87,18 @@ object SleepAlarm {
         if (now + 500L < until) { schedule(app, until, k); return }
         prefs(app).edit().remove(key(k)).apply()
         val act = MainActivity.instance
-        if (act != null) act.sleepExpired(k)
-        else if (KINDS.none { deadline(app, it) > 0L }) MediaPlaybackService.stop(app)
+        if (act != null && !act.isFinishing) act.sleepExpired(k)
+        else {
+            // La pantalla puede estar cerrada: la web sigue viva en segundo plano.
+            MainActivity.sendSleepExpired(k)
+            if (KINDS.none { deadline(app, it) > 0L }) {
+                Handler(Looper.getMainLooper()).postDelayed({
+                    try {
+                        if (KINDS.none { deadline(app, it) > 0L }) MediaPlaybackService.stop(app)
+                    } catch (_: Exception) {}
+                }, 1800L)
+            }
+        }
     }
 
     fun rescheduleAll(ctx: Context) {

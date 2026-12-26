@@ -20,8 +20,13 @@ import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Lo que la web puede pedir a Android (window.AndroidRadio). */
-class RadioBridge(private val act: MainActivity) {
+/**
+ * Lo que la web puede pedir a Android (window.AndroidRadio).
+ * Guarda solo el contexto de aplicación (no la pantalla) para que la web siga
+ * pudiendo grabar, guardar, descargar o compartir aunque la Activity se cierre.
+ */
+class RadioBridge(context: Context) {
+    private val app: Context = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val nextId = AtomicInteger(1)
     private val saves = ConcurrentHashMap<Int, SaveTask>()
@@ -43,21 +48,23 @@ class RadioBridge(private val act: MainActivity) {
                     put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
                     put(MediaStore.Downloads.IS_PENDING, 1)
                 }
-                val uri = act.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return -1
-                val out = try { act.contentResolver.openOutputStream(uri) } catch (e: Exception) { null }
+                val uri = app.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return -1
+                val out = try { app.contentResolver.openOutputStream(uri) } catch (e: Exception) { null }
                 if (out == null) {
-                    try { act.contentResolver.delete(uri, null, null) } catch (e: Exception) { }
+                    try { app.contentResolver.delete(uri, null, null) } catch (e: Exception) { }
                     return -1
                 }
                 val id = nextId.getAndIncrement()
                 saves[id] = SaveTask(clean, type, out, uri)
+                activeSaves.incrementAndGet()
                 id
             } else {
-                val dir = act.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return -1
+                val dir = app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return -1
                 dir.mkdirs()
                 val file = File(dir, clean)
                 val id = nextId.getAndIncrement()
                 saves[id] = SaveTask(clean, type, FileOutputStream(file), file)
+                activeSaves.incrementAndGet()
                 id
             }
         } catch (e: Exception) { -1 }
@@ -78,15 +85,16 @@ class RadioBridge(private val act: MainActivity) {
     @JavascriptInterface
     fun saveEnd(id: Int): Boolean {
         val task = saves.remove(id) ?: return false
+        activeSaves.decrementAndGet()
         return try {
             task.out.flush()
             task.out.close()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-                act.contentResolver.update(task.target as Uri, values, null, null)
+                app.contentResolver.update(task.target as Uri, values, null, null)
             } else {
                 val file = task.target as File
-                MediaScannerConnection.scanFile(act, arrayOf(file.absolutePath), arrayOf(task.mime), null)
+                MediaScannerConnection.scanFile(app, arrayOf(file.absolutePath), arrayOf(task.mime), null)
             }
             true
         } catch (e: Exception) {
@@ -98,11 +106,12 @@ class RadioBridge(private val act: MainActivity) {
     @JavascriptInterface
     fun saveCancel(id: Int) {
         val task = saves.remove(id) ?: return
+        activeSaves.decrementAndGet()
         drop(id, task, false)
     }
 
     private fun drop(id: Int, task: SaveTask, keep: Boolean) {
-        saves.remove(id)
+        if (saves.remove(id) != null) activeSaves.decrementAndGet()
         try { task.out.close() } catch (e: Exception) { }
         if (!keep) removeSaved(task)
     }
@@ -110,7 +119,7 @@ class RadioBridge(private val act: MainActivity) {
     private fun removeSaved(task: SaveTask) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                act.contentResolver.delete(task.target as Uri, null, null)
+                app.contentResolver.delete(task.target as Uri, null, null)
             } else {
                 (task.target as File).delete()
             }
@@ -129,7 +138,17 @@ class RadioBridge(private val act: MainActivity) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_SUBJECT, title ?: "")
             .putExtra(Intent.EXTRA_TEXT, body)
-        main.post { try { act.startActivity(Intent.createChooser(send, title)) } catch (e: Exception) { } }
+        main.post {
+            try {
+                val chooser = Intent.createChooser(send, title)
+                val act = MainActivity.instance
+                if (act != null && !act.isFinishing) act.startActivity(chooser)
+                else {
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    app.startActivity(chooser)
+                }
+            } catch (e: Exception) { }
+        }
     }
 
     @JavascriptInterface
@@ -137,7 +156,7 @@ class RadioBridge(private val act: MainActivity) {
         val value = text ?: return false
         main.post {
             try {
-                val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("RADIOPODCASTSFM", value))
             } catch (e: Exception) { }
         }
@@ -148,46 +167,60 @@ class RadioBridge(private val act: MainActivity) {
     fun downloadUrl(url: String?, name: String?, mime: String?) {
         val u = url ?: return
         if (u.startsWith("http://") || u.startsWith("https://")) {
-            Downloads.enqueue(act.applicationContext, u, name, mime, "")
+            Downloads.enqueue(app, u, name, mime, "")
         }
     }
 
     @JavascriptInterface
-    fun openExternal(url: String?) { main.post { act.openExternal(url ?: "") } }
+    fun openExternal(url: String?) { main.post { MainActivity.openExternalGlobal(app, url ?: "") } }
 
     @JavascriptInterface
     fun updateMedia(title: String?, artist: String?, station: String?, artUrl: String?, playing: Boolean) {
-        main.post { act.updateMedia(title, artist, station, artUrl, playing) }
+        main.post {
+            val act = MainActivity.instance
+            if (act != null && !act.isFinishing) act.updateMedia(title, artist, station, artUrl, playing)
+            else {
+                // Sin pantalla delante: el servicio y la notificación siguen mandando en la radio.
+                MediaPlaybackService.updateMedia(app, title, artist, station, artUrl, playing)
+            }
+        }
     }
 
     @JavascriptInterface
     fun setStations(json: String?) {
         // El parseo y la escritura se hacen fuera del hilo principal para no bloquear Android Auto.
-        StationStore.update(act.applicationContext, json)
+        StationStore.update(app, json)
     }
 
     @JavascriptInterface
     fun scheduleSleep(untilMs: Long, kind: String?) {
         if (untilMs <= 0L) return
-        main.post { SleepAlarm.schedule(act.applicationContext, untilMs, kind) }
+        main.post { SleepAlarm.schedule(app, untilMs, kind) }
     }
 
     @JavascriptInterface
     fun cancelSleep(kind: String?) {
-        main.post { SleepAlarm.cancel(act.applicationContext, kind) }
+        main.post { SleepAlarm.cancel(app, kind) }
     }
 
     @JavascriptInterface
     fun checkUpdate() {
-        main.post { UpdateChecker.check(act) }
+        main.post { UpdateChecker.check(app) }
     }
 
     @JavascriptInterface
     fun appVersion(): String = try {
-        act.packageManager.getPackageInfo(act.packageName, 0).versionName ?: ""
+        app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: ""
     } catch (e: Exception) { "" }
 
     /** Proxy local con CORS para que la grabación por WebAudio no salga silenciosa en la APK. */
     @JavascriptInterface
     fun captureProxy(): String = try { CaptureProxy.baseUrl() } catch (e: Exception) { "" }
+
+    companion object {
+        private val activeSaves = AtomicInteger(0)
+
+        /** Hay archivos guardándose por trozos (copias, grabaciones, episodios). */
+        fun hasActiveWork(): Boolean = activeSaves.get() > 0
+    }
 }

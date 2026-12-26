@@ -21,10 +21,10 @@ object UpdateChecker {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var busy = false
 
-    fun check(act: MainActivity) {
+    fun check(ctx: Context) {
         if (busy) return
         busy = true
-        val app = act.applicationContext
+        val app = ctx.applicationContext
         Thread {
             var version: String? = null
             var url: String? = null
@@ -52,7 +52,7 @@ object UpdateChecker {
                             }
                         }
                     }
-                    if (apk.isNotEmpty() && isNewer(act, tag)) {
+                    if (apk.isNotEmpty() && isNewer(app, tag)) {
                         version = displayVersion(tag)
                         url = apk
                     }
@@ -63,7 +63,20 @@ object UpdateChecker {
             val u = url
             main.post {
                 busy = false
-                if (v != null && u != null) act.updateAvailable(v, u)
+                if (v != null && u != null) {
+                    val act = MainActivity.instance
+                    if (act != null && !act.isFinishing) act.updateAvailable(v, u)
+                    else {
+                        try {
+                            val prefs = app.getSharedPreferences("app_updates", Context.MODE_PRIVATE)
+                            if (prefs.getString("notified", "") != v) {
+                                prefs.edit().putString("notified", v).apply()
+                                UpdateNotifier.notify(app, v, u)
+                            }
+                        } catch (_: Exception) {}
+                        MainActivity.postUpdateAvailable(v, u)
+                    }
+                }
             }
         }.apply { isDaemon = true; start() }
     }

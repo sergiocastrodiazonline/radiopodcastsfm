@@ -4,8 +4,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -17,6 +19,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.ContextCompat
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -37,17 +40,21 @@ class MediaNotifier private constructor(private val ctx: Context) {
     private var art: Bitmap? = null
     private var artLoading: String? = null
 
+    private val toggleReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ACTION_TOGGLE) MainActivity.sendMediaAction("toggle")
+        }
+    }
+
     init {
         val s = MediaSession(ctx, "RADIOPODCASTSFM").apply {
             setCallback(object : MediaSession.Callback() {
-                override fun onPlay() { MainActivity.instance?.mediaAction("play") }
-                override fun onPause() { MainActivity.instance?.mediaAction("pause") }
-                override fun onStop() { MainActivity.instance?.mediaAction("pause") }
+                override fun onPlay() { MainActivity.sendMediaAction("play") }
+                override fun onPause() { MainActivity.sendMediaAction("pause") }
+                override fun onStop() { MainActivity.sendMediaAction("pause") }
                 override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) {
                     if (mediaId.isNullOrBlank()) return
-                    val act = MainActivity.instance
-                    if (act != null) act.playStationFromAuto(mediaId)
-                    else MainActivity.launchStation(ctx, mediaId)
+                    if (!MainActivity.playStationAnywhere(mediaId)) MainActivity.launchStation(ctx, mediaId)
                 }
             })
             try {
@@ -59,9 +66,14 @@ class MediaNotifier private constructor(private val ctx: Context) {
             } catch (_: Exception) {}
         }
         session = s
+        try {
+            ContextCompat.registerReceiver(ctx, toggleReceiver, IntentFilter(ACTION_TOGGLE), ContextCompat.RECEIVER_NOT_EXPORTED)
+        } catch (_: Exception) {}
     }
 
     fun sessionToken() = session?.sessionToken
+
+    fun isActive(): Boolean = playing || title.isNotBlank() || artist.isNotBlank() || station.isNotBlank()
 
     fun update(newTitle: String?, newArtist: String?, newStation: String?, artUrl: String?, isPlaying: Boolean) {
         main.post {

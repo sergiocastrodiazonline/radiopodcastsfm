@@ -2,10 +2,8 @@ package com.sergiocastrodiazonline.radiopodcastsfm
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -36,13 +34,16 @@ import org.json.JSONObject
  * (BuildConfig.SITE_URL) y le añade lo que un navegador incrustado no trae:
  * descargas a Descargas, compartir, ubicación, selector de archivos y enlaces externos.
  *
- * La reproducción la hace la propia web (HTMLAudio/WebAudio): no se pausa el WebView
- * al pasar la app a segundo plano para que la radio siga sonando con la pantalla apagada.
+ * La reproducción, la grabación y las cargas las hace la propia web (HTMLAudio/WebAudio).
+ * Mientras hay reproducción o grabación activa no se pausa el WebView al pasar la app a
+ * segundo plano; si Android destruye la pantalla (por ejemplo, al sacar la app de
+ * recientes) el WebView se conserva vivo para que todo siga funcionando.
  */
 class MainActivity : ComponentActivity() {
 
     private lateinit var web: WebView
     private var webDead = false
+    private var reusedWeb = false
     private var visible = false
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var shim: String? = null
@@ -56,13 +57,7 @@ class MainActivity : ComponentActivity() {
     private val pendingSleepKinds = mutableListOf<String>()
 
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) notifier?.refresh()
-    }
-
-    private val mediaActionReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == MediaNotifier.ACTION_TOGGLE) mediaAction("toggle")
-        }
+        if (granted) try { MediaNotifier.shared(this).refresh() } catch (_: Exception) {}
     }
 
     private val filePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -84,13 +79,17 @@ class MainActivity : ComponentActivity() {
         pending.forEach { (origin, callback) -> callback.invoke(origin, granted, granted) }
     }
 
-    /** Crea la parte web. Se puede volver a llamar si Android la cierra por falta de memoria. */
+    /** Crea la parte web o reutiliza la que seguía funcionando en segundo plano. */
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWeb() {
-        val view = WebView(this)
+        val carried = carriedWeb
+        carriedWeb = null
+        val fresh = carried == null
+        val view = carried ?: WebView(applicationContext)
         web = view
-        pageReady = false
+        activeWeb = view
         view.setBackgroundColor(ContextCompat.getColor(this, R.color.bg))
+        try { (view.parent as? ViewGroup)?.removeView(view) } catch (_: Exception) {}
         setContentView(view)
 
         // Deja sitio a la barra de estado, la "muesca" de la cámara y la barra de navegación.
@@ -100,7 +99,7 @@ class MainActivity : ComponentActivity() {
             WindowInsetsCompat.CONSUMED
         }
 
-        with(view.settings) {
+        if (fresh) with(view.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
             databaseEnabled = true
@@ -117,6 +116,7 @@ class MainActivity : ComponentActivity() {
             displayZoomControls = false
             userAgentString = "$userAgentString RADIOPODCASTSFMApp/1.0"
         }
+        try { view.removeJavascriptInterface("AndroidRadio") } catch (_: Exception) {}
         view.addJavascriptInterface(RadioBridge(this), "AndroidRadio")
 
         view.webViewClient = object : WebViewClient() {
@@ -125,9 +125,11 @@ class MainActivity : ComponentActivity() {
                 if (v !== web) return true
                 webDead = true
                 fileCallback = null
+                if (activeWeb === v) { activeWeb = null; activePageReady = false }
+                if (carriedWeb === v) carriedWeb = null
                 (v.parent as? ViewGroup)?.removeView(v)
                 v.destroy()
-                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                Handler(Looper.getMainLooper()).post {
                     if (webDead && visible) { createWeb(); web.loadUrl(SITE_URL) }
                 }
                 return true
@@ -151,6 +153,7 @@ class MainActivity : ComponentActivity() {
                 super.onPageFinished(v, url)
                 injectShim(v)
                 pageReady = true
+                if (activeWeb === v) activePageReady = true
                 runJs("window.__miRadioResume&&window.__miRadioResume()")
                 flushNativePending()
             }
@@ -220,6 +223,9 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        pageReady = !fresh
+        activePageReady = pageReady
+        reusedWeb = !fresh
         webDead = false
     }
 
@@ -264,11 +270,6 @@ class MainActivity : ComponentActivity() {
         intent?.removeExtra(EXTRA_STATION_ID)
         createWeb()
         try { SleepAlarm.rescheduleAll(applicationContext) } catch (_: Exception) {}
-        try {
-            ContextCompat.registerReceiver(
-                this, mediaActionReceiver, IntentFilter(MediaNotifier.ACTION_TOGGLE), ContextCompat.RECEIVER_NOT_EXPORTED
-            )
-        } catch (_: Exception) {}
 
         // Atrás: primero cierra ventanas de la web; si no hay, la app va al fondo (la radio sigue)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -280,7 +281,7 @@ class MainActivity : ComponentActivity() {
             }
         })
 
-        val restored = savedInstanceState != null && web.restoreState(savedInstanceState) != null
+        val restored = reusedWeb || (savedInstanceState != null && web.restoreState(savedInstanceState) != null)
         if (!restored) {
             val deep = intent?.data?.toString()?.takeIf { u -> isAppUrl(Uri.parse(u)) }
             web.loadUrl(deep ?: SITE_URL)
@@ -324,16 +325,33 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        try { unregisterReceiver(mediaActionReceiver) } catch (_: Exception) {}
         if (instance === this) instance = null
-        if (!isChangingConfigurations) {
+        val keepAlive = !isChangingConfigurations && this::web.isInitialized && !webDead &&
+            (MediaPlaybackService.isActive() || RadioBridge.hasActiveWork() ||
+                try { MediaNotifier.shared(this).isActive() } catch (_: Exception) { false })
+        if (keepAlive) {
             try {
-                MediaPlaybackService.stop(this)
-                MediaNotifier.shared(this).clear()
+                val view = web
+                (view.parent as? ViewGroup)?.removeView(view)
+                carriedWeb = view
+                activeWeb = view
+                activePageReady = pageReady
             } catch (_: Exception) {}
+        } else {
+            if (!isChangingConfigurations) {
+                try {
+                    MediaPlaybackService.stop(this)
+                    MediaNotifier.shared(this).clear()
+                } catch (_: Exception) {}
+            }
+            if (this::web.isInitialized && !webDead) {
+                if (activeWeb === web) { activeWeb = null; activePageReady = false }
+                if (carriedWeb === web) carriedWeb = null
+                webDead = true
+                web.destroy()
+            }
         }
         notifier = null
-        if (!webDead) { webDead = true; web.destroy() }
         super.onDestroy()
     }
 
@@ -345,29 +363,15 @@ class MainActivity : ComponentActivity() {
 
     fun updateMedia(title: String?, artist: String?, station: String?, artUrl: String?, playing: Boolean) {
         if (playing) askNotifPermission()
-        val n = MediaNotifier.shared(this).also { notifier = it }
-        val hasMedia = !title.isNullOrBlank() || !artist.isNullOrBlank() || !station.isNullOrBlank()
-        if (hasMedia) MediaPlaybackService.start(this)
-        else MediaPlaybackService.stop(this)
-        n.update(title, artist, station, artUrl, playing)
+        notifier = MediaNotifier.shared(this)
+        MediaPlaybackService.updateMedia(applicationContext, title, artist, station, artUrl, playing)
     }
 
-    private fun askNotifPermission() {
+    fun askNotifPermission() {
         if (Build.VERSION.SDK_INT < 33 || askedNotif) return
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
         askedNotif = true
         try { notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) } catch (_: Exception) {}
-    }
-
-    fun mediaAction(action: String) {
-        if (webDead) return
-        runOnUiThread {
-            try {
-                web.evaluateJavascript(
-                    "window.__miRadioMediaAction&&window.__miRadioMediaAction(${JSONObject.quote(action)})", null
-                )
-            } catch (_: Exception) {}
-        }
     }
 
     fun sleepExpired(kind: String) {
@@ -415,13 +419,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    fun openExternal(url: String) {
-        if (url.isBlank()) return
-        val u = Uri.parse(url)
-        val scheme = u.scheme?.lowercase() ?: return
-        if (scheme !in setOf("http", "https", "mailto", "tel", "sms", "geo", "market")) return
-        try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (e: Exception) { }
-    }
+    fun openExternal(url: String) { openExternalGlobal(this, url) }
 
     companion object {
         const val EXTRA_STATION_ID = "play_station_id"
@@ -430,6 +428,57 @@ class MainActivity : ComponentActivity() {
         val SITE_PATH: String = (Uri.parse(SITE_URL).path ?: "/").trimEnd('/').ifEmpty { "/" }
 
         @Volatile var instance: MainActivity? = null
+        @Volatile internal var activeWeb: WebView? = null
+        @Volatile internal var activePageReady = false
+        @Volatile internal var carriedWeb: WebView? = null
+
+        /** Ejecuta JavaScript en la web activa, tenga o no una pantalla delante. */
+        fun postToWeb(code: String): Boolean {
+            val target = activeWeb ?: return false
+            if (!activePageReady) return false
+            Handler(Looper.getMainLooper()).post {
+                try { if (activeWeb === target && activePageReady) target.evaluateJavascript(code, null) } catch (_: Exception) {}
+            }
+            return true
+        }
+
+        fun sendMediaAction(action: String) {
+            postToWeb("window.__miRadioMediaAction&&window.__miRadioMediaAction(${JSONObject.quote(action)})")
+        }
+
+        fun sendSleepExpired(kind: String): Boolean =
+            postToWeb("window.__miRadioSleepExpired&&window.__miRadioSleepExpired(${JSONObject.quote(kind)})")
+
+        fun postUpdateAvailable(version: String, url: String) {
+            postToWeb("window.__miRadioUpdateAvailable&&window.__miRadioUpdateAvailable(${JSONObject.quote(version)},${JSONObject.quote(url)})")
+        }
+
+        fun playStationAnywhere(stationId: String?): Boolean {
+            val id = stationId?.trim().orEmpty()
+            if (id.isEmpty()) return false
+            val act = instance
+            if (act != null && !act.webDead) {
+                act.playStationFromAuto(id)
+                return true
+            }
+            return postToWeb("window.__miRadioPlayStation&&window.__miRadioPlayStation(${JSONObject.quote(id)})")
+        }
+
+        fun openExternalGlobal(context: Context, url: String) {
+            if (url.isBlank()) return
+            val u = Uri.parse(url)
+            val scheme = u.scheme?.lowercase() ?: return
+            if (scheme !in setOf("http", "https", "mailto", "tel", "sms", "geo", "market")) return
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, u)
+                val act = instance
+                if (act != null) act.startActivity(intent)
+                else {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.applicationContext.startActivity(intent)
+                }
+            } catch (_: Exception) {}
+        }
 
         fun launchStation(context: Context, stationId: String) {
             if (stationId.isBlank()) return
